@@ -1,4 +1,4 @@
-const APP_VERSION = "2026-11-28b";
+const APP_VERSION = "2026-11-28c";
 "use strict";
 /* ============ UI: state, binding, home, builder ============ */
 
@@ -247,9 +247,15 @@ function renderBuilder() {
 
 // optional pictures for aspects you switch on a rest (Lunar phase, Land type, Vestige form …)
 function aspectImgEditor(c, D) {
-  const list = (D.restChoices || []).filter(r => r.ch.reset); if (!list.length) return "";
-  const m = c.aspectImgs || {};
-  return `<h3 style="margin-top:14px">Pictures for each aspect <span class="small muted" style="text-transform:none;font-weight:400">(optional)</span></h3>
+  const list = (D.restChoices || []).filter(r => r.ch.reset), m = c.aspectImgs || {};
+  const bf = typeof buffFeatures === "function" ? buffFeatures(D) : [];
+  const slot = (k, label, on) => { const img = m[k]; return `<div class="aspimg ${on ? "on" : ""}">${img ? `<img src="${img}" data-act="aspImg" data-k="${esc(k)}" title="Change picture">` : `<button class="ghost aspadd" data-act="aspImg" data-k="${esc(k)}">＋ 🖼</button>`}
+        <span class="small">${esc(label)}</span>${img ? `<a href="#" class="small" data-act="aspImgDel" data-k="${esc(k)}">remove</a>` : ""}</div>`; };
+  const tr = bf.length ? `<h3 style="margin-top:14px">Pictures for transformations <span class="small muted" style="text-transform:none;font-weight:400">(optional)</span></h3>
+    <p class="small muted">Shown on the play sheet while the transformation is active (e.g. Form of Dread, Celestial Revelation).</p>
+    <div class="aspimgs">${bf.map(n => slot("buff|" + n, n, buffsOn(c, "self").some(b => b.spell === n))).join("")}</div>` : "";
+  if (!list.length) return tr;
+  return tr + `<h3 style="margin-top:14px">Pictures for each aspect <span class="small muted" style="text-transform:none;font-weight:400">(optional)</span></h3>
     <p class="small muted">The play sheet shows the picture of the aspect you chose on your last rest; without one it shows your normal portrait.</p>` + list.map(r => `<p style="margin:8px 0 4px"><b>${esc(r.ch.label)}</b> <span class="small muted">${esc(r.sub.name)}</span></p>
     <div class="aspimgs">${r.ch.options.map(o => { const k = r.ch.key + "|" + o, img = m[k];
       return `<div class="aspimg ${o === r.pick ? "on" : ""}">${img ? `<img src="${img}" data-act="aspImg" data-k="${esc(k)}" title="Change picture">` : `<button class="ghost aspadd" data-act="aspImg" data-k="${esc(k)}">＋ 🖼</button>`}

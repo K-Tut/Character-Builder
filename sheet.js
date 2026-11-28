@@ -165,7 +165,7 @@ function renderSheet() {
   const bg = bgData(c);
   const bubs = compBubbles(c, D);
   const bloodied = isBloodied(c, D);
-  const pimg = aspectPortrait(c, D) || c.portrait || c.thumb;
+  const pimg = (typeof buffPortrait === "function" && buffPortrait(c)) || aspectPortrait(c, D) || c.portrait || c.thumb;
   const aspects = (D.restChoices || []).filter(r => r.ch.reset && r.pick);
   let h = `<div class="card"><div class="hero">${pimg ? `<div class="heroimg ${hp <= 0 ? "down" : bloodied ? "bloodied" : ""}"><img src="${pimg}" data-act="viewPortrait" title="Show the whole image">${bubs}</div>` : bubs ? `<div class="heroimg"><div class="compph">🛡</div>${bubs}</div>` : ""}
     <div class="grow herobody"><h2>${esc(c.name)}${c.alt ? ` <span class="chip acc buildchip" data-act="viewPortrait" title="Switch build">⇄ ${esc(c.buildName || "Build A")}</span>` : ""}</h2>${aspects.length ? `<div class="aspchips">${aspects.map(r => `<span class="chip" title="${esc(r.ch.label)} — change on a ${r.ch.reset === "SR" ? "Short or Long" : "Long"} Rest">${esc(r.pick)}</span>`).join("")}</div>` : ""}
@@ -434,7 +434,7 @@ function readFeatRes() {
   document.querySelectorAll(".rmx").forEach(el => { const m = c.resMax ||= {}; if (el.value === "" || +el.value === +el.dataset.def) delete m[el.dataset.k]; else m[el.dataset.k] = +el.value; });
 }
 function mInfo() { return `<h2>${esc(S.modal.title)}</h2>${S.modal.sub ? `<p class="muted small">${esc(S.modal.sub)}</p>` : ""}<div class="desc">${S.modal.html}</div><div class="foot"><button data-act="modalClose">Close</button></div>`; }
-function mImage() { let c = S.char; const ap = aspectPortrait(c, derive(c)); if (ap) c = { ...c, portrait: ap }; return `${c.alt ? `<div class="buildpick">${buildNames(c).map((n, i) => `<button class="${i ? "ghost" : "on"}" ${i ? 'data-act="buildSwap"' : ""}>${i ? "⇄ " : "✓ "}${esc(n)}</button>`).join("")}</div>` : ""}
+function mImage() { let c = S.char; const ap = (typeof buffPortrait === "function" && buffPortrait(c)) || aspectPortrait(c, derive(c)); if (ap) c = { ...c, portrait: ap }; return `${c.alt ? `<div class="buildpick">${buildNames(c).map((n, i) => `<button class="${i ? "ghost" : "on"}" ${i ? 'data-act="buildSwap"' : ""}>${i ? "⇄ " : "✓ "}${esc(n)}</button>`).join("")}</div>` : ""}
   ${c.portrait ? `<div style="text-align:center"><img src="${c.portrait}" style="max-width:100%;max-height:${c.alt ? 70 : 78}vh;border-radius:10px"></div>` : ""}<div class="foot">${c.portrait ? `<button class="ghost" data-act="cropThumb">✂ Adjust thumbnail</button>` : ""}<button data-act="modalClose">Close</button></div>`; }
 // thumbnail crop: drag the picture inside the square, zoom with the slider
 function mCrop() {
@@ -658,8 +658,7 @@ const ACT = {
     const store = k.startsWith("slot_") ? [P.slots, k.slice(5)] : k === "pact" ? [P, "pact"] : k.startsWith("hd_") ? [P.hd, k.slice(3)] : [P.used, k];
     const rem = m - (store[0][store[1]] || 0); const nrem = i < rem ? rem - 1 : rem + 1;
     store[0][store[1]] = m - nrem;
-    const RES_BUFF = { innate: "Innate Sorcery" };   // spending one of these switches the effect on (banner + numbers)
-    if (nrem < rem && RES_BUFF[k] && typeof featureBuff === "function") { featureBuff(S.char, RES_BUFF[k], k); toast(RES_BUFF[k] + " — active for 1 minute"); }
+    if (nrem < rem && typeof RES_BUFF !== "undefined" && RES_BUFF[k]) { featureBuff(S.char, RES_BUFF[k], k); toast(RES_BUFF[k] + " — active for 1 minute"); }
     save(); render();
   },
   spCast: el => { const c = S.char, D = derive(c), L = +el.dataset.l, cost = SPELL_POINT_COST[L], P = c.play;

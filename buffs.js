@@ -52,10 +52,26 @@ Object.assign(BUFFS, {
   "Inner Radiance": { min: 1, feature: true, icon: "☀️", fx: { pbDmg: "radiant" }, note: "Bright light 10 ft; at the end of each of your turns, creatures within 10 ft take Radiant damage = PB · once per turn +PB Radiant damage" },
   "Necrotic Shroud": { min: 1, feature: true, icon: "💀", fx: { pbDmg: "necrotic" }, note: "Creatures within 10 ft (not allies) make a Cha save or are Frightened of you until the end of your next turn · once per turn +PB Necrotic damage" }
 });
-// switch a feature buff on (called when you spend Innate Sorcery or pick a Celestial Revelation form)
+BUFFS["Form of Dread"] = { min: 1, feature: true, icon: "👻", fx: {}, note: "Temp HP 1d10 + Warlock level · immune to Frightened · once per turn when you hit with an attack, the target makes a Wisdom save or is Frightened of you until the end of your next turn",
+  onStart: (c, D) => Dice.ask({ kind: "dmg", title: "Form of Dread — Temporary HP", formula: "1d10+" + (D.cls.warlock || 0), onDone: r => { const P = c.play; if (r.total > (+P.temp || 0)) { P.temp = r.total; toast("Temporary HP: " + r.total); } else toast("You keep your " + P.temp + " Temporary HP (higher)"); save(); render(); } }) };
+// resources whose use switches an effect on (spend a dot → banner + numbers)
+const RES_BUFF = { innate: "Innate Sorcery", dread: "Form of Dread" };
+// switch a feature buff on (called when you spend Innate Sorcery / Form of Dread or pick a Celestial Revelation form)
 function featureBuff(c, name, resKey) {
   const P = c.play; P.buffs = (P.buffs || []).filter(b => !(b.res && b.res === resKey));
   P.buffs.push({ id: "b" + Date.now().toString(36), spell: name, target: "self", lvl: 1, at: Date.now(), res: resKey });
+  const B = buffInfo(name); if (B?.onStart) setTimeout(() => B.onStart(c, derive(c)), 50);
+}
+// the picture of an active transformation (Form of Dread, Celestial Revelation …) if you added one
+function buffPortrait(c) {
+  const m = c.aspectImgs || {}; const list = buffsOn(c, "self").filter(b => m["buff|" + b.spell]);
+  return list.length ? m["buff|" + list[list.length - 1].spell] : "";
+}
+// transformations this character can use (for the picture editor in Build)
+function buffFeatures(D) {
+  const out = [];
+  (D.resources || []).forEach(r => { if (RES_BUFF[r.key]) out.push(RES_BUFF[r.key]); (r.forms || []).forEach(f => { if (buffInfo(f)) out.push(f); }); });
+  return [...new Set(out)];
 }
 const buffInfo = name => BUFFS[name] || BUFFS[Object.keys(BUFFS).find(k => norm(k) === norm(name))];
 function buffFx(b) { const B = buffInfo(b.spell); if (!B) return {}; const m = B.modes?.[b.mode] || {}; return { ...(B.fx || {}), ...(m.fx || {}) }; }
