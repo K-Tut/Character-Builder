@@ -72,8 +72,20 @@ const SPENDS = { channel: ["Abjure Foes", "Sacred Weapon", "Nature's Wrath", "In
   focus: ["Flurry of Blows", "Patient Defense", "Step of the Wind", "Stunning Strike", "Drunken Technique"] };
 const SPEND_RX = { channel: /\b(expend|use|spend)s? (a|one) (use of (your )?)?channel divinity/i, focus: /\bspend(ing)? (\d+|a|one) focus points?/i, wildshape: /\b(expend|use) (a|one) (use of (your )?)?wild shape/i,
   bardic: /\b(expend|use) (a|one) (use of (your )?)?bardic inspiration/i, sorcery: /\bspend(ing)? (\d+|a|one) sorcery points?/i, superiority: /\b(expend|spend) (a|one) superiority die/i };
+// options that spend a number of uses of a resource, with what they do (Demon Hunter soul fragments …)
+// cls/lvl: the class level the option needs · roll: (D) => Dice.ask options
+const RES_OPTS = {
+  soulfrag: [
+    { name: "Soul Cleave", cost: 1, cls: "ranger", lvl: 3, text: "Once per turn when you take the Attack action, replace one attack: every creature you choose in a 10-ft Emanation makes a Dexterity save or takes Psychic damage (1d12 + Wis, 2d12 + Wis from Ranger level 15), and you regain Hit Points equal to your Wisdom modifier.",
+      roll: D => ({ kind: "dmg", title: "Soul Cleave", formula: ((D.cls.ranger || 0) >= 15 ? "2d12" : "1d12") + "+" + Math.max(0, D.mod.wis), dtype: "psychic", note: "Dex save for each creature · you heal " + Math.max(1, D.mod.wis) + " HP" }) },
+    { name: "Double Jump", cost: 1, cls: "ranger", lvl: 3, text: "Cast Feather Fall or Jump without a spell slot." },
+    { name: "Warglaive Mastery", cost: 1, cls: "ranger", lvl: 11, text: "Bonus Action: cast Throw Glaive without a spell slot." },
+    { name: "Disrupt", cost: 2, cls: "ranger", lvl: 11, text: "Cast Counterspell without a spell slot." }
+  ]
+};
 function resChildren(r, D, feats) {
-  const out = [], seen = new Set(), add = (name, text, src) => { if (seen.has(norm(name)) || norm(name) === norm(r.feature || "")) return; seen.add(norm(name)); out.push({ name, text, src }); };
+  const out = [], seen = new Set(), add = (name, text, src, extra) => { if (seen.has(norm(name)) || norm(name) === norm(r.feature || "")) return; seen.add(norm(name)); out.push({ name, text, src, ...(extra || {}) }); };
+  (RES_OPTS[r.key] || []).forEach(o => { if (!o.cls || (D.cls[o.cls] || 0) >= o.lvl) add(o.name, o.text, r.name, { cost: o.cost, opt: o }); });
   for (const [cls, names] of Object.entries(RES_BASE_OPTS[r.key] || {})) if (D.cls[cls] || (S.char.extraFeats || []).some(k => k.startsWith(cls + "|"))) names.forEach(n => {
     const f = feats.find(x => norm(x.name) === norm(n)); if (f || D.cls[cls]) add(n, f?.text || lookup(n, [classSlug(cls)].filter(Boolean), CLASS_OPT_DESC[n] || ""), f?.src || CLASSES[cls].name); });
   feats.forEach(f => { if (f.res && f.res !== r) return;
@@ -85,7 +97,7 @@ function resChildren(r, D, feats) {
 function stripOptions(txt, kids) {
   if (!kids.length) return txt;
   const names = kids.map(k => k.name.toLowerCase());
-  return String(txt || "").split("\n").filter(l => { const t = l.trim().toLowerCase(); return !names.some(n => t.startsWith(n + ".") || t.startsWith(n + ":") || t.startsWith(n + " (")); }).join("\n");
+  return String(txt || "").split("\n").filter(l => { const t = l.trim().replace(/^[•*-]\s*/, "").toLowerCase(); return !names.some(n => t.startsWith(n + ".") || t.startsWith(n + ":") || t.startsWith(n + " (")); }).join("\n");
 }
 function castButtons(name, l, c, D) {
   if (!buffInfo(name)) return "";
@@ -209,7 +221,7 @@ function renderSheet() {
       <p class="small muted" style="margin:6px 0 0">🎲 Tap the hit bonus to attack — on a hit tap “Hit” to roll damage (with smites, Hex …).</p>` : '<p class="muted small">Add weapons in Build → Equipment, or ＋ a spell attack.</p>'}
     ${D.cls.rogue ? `<p class="small">Sneak Attack: <b class="roll" ${RD("Sneak Attack", Math.ceil(D.cls.rogue / 2) + "d6")}>🎲 ${Math.ceil(D.cls.rogue / 2)}d6</b></p>` : ""}${D.cls.barbarian ? `<p class="small">Rage damage: <b>+${at(step({ 1: 2, 9: 3, 16: 4 }), D.cls.barbarian)}</b></p>` : ""}</div>`;
   const featsAll = D.resources.length ? collectFeatures(c, D) : [];
-  if (D.resources.length) c2 += `<div class="card"><h3>Resources</h3>${D.resources.map(r => `<div class="res"><span class="n"><b class="resname" data-act="resInfo" data-k="${esc(r.key)}" title="Show description">${esc(r.name)} <span class="small muted">ⓘ</span></b>${actTag(resKind(r, featsAll))}${r.die ? ` <span class="chip">${esc(r.die)}</span>` : ""}<div class="small muted">${r.reset === "SR" ? "Short rest" : r.reset === "LR" ? "Long rest" : ""}${r.note ? " · " + esc(r.note) : ""}</div></span>${r.key === "portent" ? portentDice(r, P) : pips(r.key, r.max, P.used[r.key])}</div>${resChildren(r, D, featsAll).map(k => `<div class="reskid" data-act="resKid" data-k="${esc(r.key)}" data-n="${esc(k.name)}"><span class="kidarrow">↳</span><b>${esc(k.name)}</b>${actTag(actKind(k.text))}<span class="small muted">ⓘ</span></div>`).join("")}
+  if (D.resources.length) c2 += `<div class="card"><h3>Resources</h3>${D.resources.map(r => `<div class="res"><span class="n"><b class="resname" data-act="resInfo" data-k="${esc(r.key)}" title="Show description">${esc(r.name)} <span class="small muted">ⓘ</span></b>${actTag(resKind(r, featsAll))}${r.die ? ` <span class="chip">${esc(r.die)}</span>` : ""}<div class="small muted">${r.reset === "SR" ? "Short rest" : r.reset === "LR" ? "Long rest" : ""}${r.note ? " · " + esc(r.note) : ""}</div></span>${r.key === "portent" ? portentDice(r, P) : pips(r.key, r.max, P.used[r.key])}</div>${resChildren(r, D, featsAll).map(k => `<div class="reskid" data-act="resKid" data-k="${esc(r.key)}" data-n="${esc(k.name)}"><span class="kidarrow">↳</span><b>${esc(k.name)}</b>${actTag(actKind(k.text))}<span class="small muted">ⓘ</span>${k.cost ? `<span class="kidcost">${k.cost} ${k.cost > 1 ? "uses" : "use"}</span><button class="small kiduse" data-act="kidUse" data-k="${esc(r.key)}" data-n="${esc(k.name)}" ${r.max - (+P.used[r.key] || 0) < k.cost ? "disabled" : ""}>Use</button>` : ""}</div>`).join("")}
     ${r.forms ? `<div class="row small formrow">${(P.active || {})[r.key] ? `<span class="chip acc">Active: ${esc(P.active[r.key])}</span><a href="#" data-act="endForm" data-k="${r.key}">end</a>` : `<span class="muted">Use as:</span>${r.forms.map(f => `<button class="small ghost" data-act="useForm" data-k="${r.key}" data-f="${esc(f)}">${esc(f)}</button>`).join("")}`}</div>` : ""}`).join("")}</div>`;
   if (D.slots.length || D.pact || D.spellPoints) c2 += `<div class="card"><h3>${D.spellPoints ? "Spell points" : "Spell slots"}</h3>${slotRows(D, P)}</div>`;
   c2 += companionCard(c, D);
@@ -624,6 +636,11 @@ const ACT = {
   cropSave: async () => { const m = S.modal, g = cropGeom(m); const crop = { cx: (CROP_V / 2 - g.ox) / g.dw, cy: (CROP_V / 2 - g.oy) / g.dh, z: m.z };
     S.char.thumbCrop = crop; S.char.thumb = await makeThumb(S.char.portrait, crop); S.modal = null; save(); render(); renderModal(); toast("Thumbnail saved"); },
   viewPortrait: () => openModal({ type: "image" }),
+  kidUse: (el, e) => { e?.stopPropagation(); const c = S.char, D = derive(c), r = D.resources.find(x => x.key === el.dataset.k); if (!r) return;
+    const k = resChildren(r, D, D.features).find(x => x.name === el.dataset.n); if (!k?.cost) return;
+    const used = +c.play.used[r.key] || 0; if (r.max - used < k.cost) return toast("Not enough " + r.name);
+    c.play.used[r.key] = used + k.cost; save(); render();
+    if (k.opt?.roll) Dice.ask(k.opt.roll(D)); else toast(k.name + " — " + k.cost + " " + r.name + " spent"); },
   resKid: el => { const D = derive(S.char), r = D.resources.find(x => x.key === el.dataset.k); if (!r) return;
     const k = resChildren(r, D, D.features).find(x => x.name === el.dataset.n); if (!k) return;
     openModal({ type: "info", title: k.name, sub: [k.src, "uses " + r.name].filter(Boolean).join(" · "), html: k.text ? diceLinks(para(k.text), k.name) : '<span class="muted">No description imported.</span>' }); },
