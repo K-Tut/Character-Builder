@@ -345,6 +345,7 @@ function derive(c) {
 
   // initiative / speed / senses
   D.init = D.mod.dex + (D.feats.some(f => f.name === "Alert") ? D.pb : 0) + jack + (+c.initBonus || 0);
+  if (D.subs?.ranger?.name === "Gloom Stalker" && (D.cls.ranger || 0) >= 3) { D.init += D.mod.wis; D.initFrom = (D.initFrom || []).concat("Dread Ambusher +" + D.mod.wis); }
   let speed = (spc.speed || sp?.speed || 30);
   for (const k in D.cls) {
     const C = CLASSES[k];

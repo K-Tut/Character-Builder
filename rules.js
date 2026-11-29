@@ -285,7 +285,7 @@ const CLASSES = {
     subclasses: {
       beastmaster: { name: "Beast Master", features: { 3: ["Primal Companion"], 7: ["Exceptional Training"], 11: ["Bestial Fury"], 15: ["Share Spells"] } },
       feywanderer: { name: "Fey Wanderer", features: { 3: ["Dreadful Strikes", "Fey Wanderer Spells", "Otherworldly Glamour"], 7: ["Beguiling Twist"], 11: ["Fey Reinforcements"], 15: ["Misty Wanderer"] }, spells: { 3: ["Charm Person"], 5: ["Misty Step"], 9: ["Summon Fey"], 13: ["Dimension Door"], 17: ["Mislead"] } },
-      gloomstalker: { name: "Gloom Stalker", features: { 3: ["Dread Ambusher", "Gloom Stalker Spells", "Umbral Sight"], 7: ["Iron Mind"], 11: ["Stalker's Flurry"], 15: ["Shadowy Dodge"] }, spells: { 3: ["Disguise Self"], 5: ["Rope Trick"], 9: ["Fear"], 13: ["Greater Invisibility"], 17: ["Seeming"] } },
+      gloomstalker: { name: "Gloom Stalker", resources: [{ key: "dreadful", name: "Dreadful Strike", feature: "Dread Ambusher", reset: "LR", n: (l, D) => Math.max(1, D.mod.wis), note: "once per turn, on a weapon hit" }], features: { 3: ["Dread Ambusher", "Gloom Stalker Spells", "Umbral Sight"], 7: ["Iron Mind"], 11: ["Stalker's Flurry"], 15: ["Shadowy Dodge"] }, spells: { 3: ["Disguise Self"], 5: ["Rope Trick"], 9: ["Fear"], 13: ["Greater Invisibility"], 17: ["Seeming"] } },
       hunter: { name: "Hunter", features: { 3: ["Hunter's Lore", "Hunter's Prey"], 7: ["Defensive Tactics"], 11: ["Superior Hunter's Prey"], 15: ["Superior Hunter's Defense"] } }
     }
   },
