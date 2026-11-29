@@ -98,7 +98,7 @@ const GitSync = {
       this.setStatus("error", e.conflict ? "Another device was syncing — try again" : e.message);
     } finally { this.busy = false; }
   },
-  async merge(c) { try { if (typeof mergeCustomItems === "function") await mergeCustomItems(c); if (typeof mergeCustomSpells === "function") await mergeCustomSpells(c); } catch (e) { } }
+  async merge(c) { try { if (typeof syncBeastImgs === "function") await syncBeastImgs(c); if (typeof mergeCustomItems === "function") await mergeCustomItems(c); if (typeof mergeCustomSpells === "function") await mergeCustomSpells(c); } catch (e) { } }
 };
 
 // hook into every save / delete (they already call Sync.soon), plus on focus and every few minutes

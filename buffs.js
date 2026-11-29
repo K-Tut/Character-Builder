@@ -69,9 +69,9 @@ function featureBuff(c, name, resKey, mode) {
 }
 // the picture of an active transformation (Form of Dread, Celestial Revelation …) if you added one
 function buffPortrait(c) {
-  const m = c.aspectImgs || {}, key = b => (b.spell === "Wild Shape" && m["beast|" + b.mode]) ? "beast|" + b.mode : "buff|" + b.spell;
-  const list = buffsOn(c, "self").filter(b => m[key(b)]);
-  return list.length ? m[key(list[list.length - 1])] : "";
+  const m = c.aspectImgs || {}, img = b => (b.spell === "Wild Shape" && typeof beastImg === "function" && beastImg(b.mode, c)) || m["buff|" + b.spell] || "";
+  const list = buffsOn(c, "self").filter(b => img(b));
+  return list.length ? img(list[list.length - 1]) : "";
 }
 // transformations this character can use (for the picture editor in Build)
 function buffFeatures(D) {

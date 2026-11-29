@@ -595,7 +595,7 @@ const ACT = {
         const ex = await DB.getChar(c.id);
         if (ex && (ex._updated || 0) > (c._updated || 0) && !confirm(`The ${c.name} on this device is newer than the file. Replace it with the file anyway?`)) continue;
         if (ex) { c._driveId = ex._driveId; c._syncedAt = ex._syncedAt; }
-        migrate(c); await storeSaveChar(c); await mergeCustomItems(c); await mergeCustomSpells(c); n++; last = c;
+        migrate(c); if (typeof syncBeastImgs === "function") await syncBeastImgs(c); await storeSaveChar(c); await mergeCustomItems(c); await mergeCustomSpells(c); n++; last = c;
         }
       }
       await loadChars();
@@ -884,6 +884,7 @@ $("#modal").addEventListener("mousedown", e => { if (e.target.id === "modal" && 
   S.settings = (await DB.get("settings")) || {};
   S.customItems = (await DB.get("customItems")) || [];
   S.customSpells = (await DB.get("customSpells")) || [];
+  if (typeof loadBeastImgs === "function") { await loadBeastImgs(); for (const x of await DB.allChars()) { const c = await DB.getChar(x.id); if (c && await syncBeastImgs(c)) await DB.putChar(c); } }
   const w = await DB.get("wiki"); if (w) { S.wiki = w; } buildIndex();
   S.server = await detectServer();
   if (S.server) {

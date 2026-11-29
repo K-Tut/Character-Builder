@@ -1,4 +1,4 @@
-const APP_VERSION = "2026-11-29e";
+const APP_VERSION = "2026-11-29f";
 "use strict";
 /* ============ UI: state, binding, home, builder ============ */
 
@@ -48,6 +48,7 @@ async function openChar(id, view) {
   S.char = await DB.getChar(id);
   if (!S.char) return toast("Character not found");
   migrate(S.char);
+  if (typeof syncBeastImgs === "function" && await syncBeastImgs(S.char)) save();
   S.view = view || (S.char.levels.length ? "sheet" : "builder"); S.tab = "basics"; S.mtab = "combat"; render();
 }
 function migrate(c) {
@@ -257,7 +258,10 @@ function aspectImgEditor(c, D) {
   const forms = (c.pools?.wildForms || []).slice(0, D.pools?.wildForms?.max || 0);
   const ws = forms.length ? `<h3 style="margin-top:14px">Pictures for your Wild Shape forms <span class="small muted" style="text-transform:none;font-weight:400">(optional)</span></h3>
     <p class="small muted">Shown on the play sheet while you are in that form.</p>
-    <div class="aspimgs">${forms.map(n => slot("beast|" + n, n, buffsOn(c, "self").some(b => b.spell === "Wild Shape" && b.mode === n))).join("")}</div>` : "";
+    <div class="aspimgs">${forms.map(n => { const img = beastImg(n, c), on = buffsOn(c, "self").some(b => b.spell === "Wild Shape" && b.mode === n);
+      return `<div class="aspimg ${on ? "on" : ""}">${img ? `<img src="${img}" data-act="beastImgSet" data-n="${esc(n)}" title="Change picture">` : `<button class="ghost aspadd" data-act="beastImgSet" data-n="${esc(n)}">＋ 🖼</button>`}
+        <span class="small">${esc(n)}</span>${img ? `<a href="#" class="small" data-act="beastImgDel" data-n="${esc(n)}">remove</a>` : ""}</div>`; }).join("")}</div>
+    <p class="small muted">Beast pictures are shared: every druid on this device (and, through export or GitHub sync, on your other devices) uses the same picture for a beast.</p>` : "";
   if (!list.length) return tr + ws;
   return tr + ws + `<h3 style="margin-top:14px">Pictures for each aspect <span class="small muted" style="text-transform:none;font-weight:400">(optional)</span></h3>
     <p class="small muted">The play sheet shows the picture of the aspect you chose on your last rest; without one it shows your normal portrait.</p>` + list.map(r => `<p style="margin:8px 0 4px"><b>${esc(r.ch.label)}</b> <span class="small muted">${esc(r.sub.name)}</span></p>

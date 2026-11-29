@@ -61,7 +61,7 @@ function beastEditOpen(name, copy) {
 }
 function mBeastEdit() {
   const d = S.modal.d, sp = d.speed || {}, f = (id, l, v, t = "text", cls = "") => `<label class="${cls}">${l}<input id="be_${id}" type="${t}" value="${esc(v ?? "")}"></label>`;
-  const img = S.modal.img ?? (S.char.aspectImgs || {})["beast|" + (S.modal.orig || S.modal.copyOf || d.name)];
+  const img = S.modal.img ?? beastImg(S.modal.orig || d.name);
   return `<h2>${S.modal.copyOf ? "Copy of " + esc(S.modal.copyOf) : S.modal.orig ? "Edit own beast" : "New beast"}</h2>
     <div class="spform">${f("name", "Name", d.name, "text", "full")}
       <label>Challenge rating<select id="be_cr">${CR_OPTS.map(x => `<option value="${x}" ${+d.cr === x ? "selected" : ""}>${crText(x)}</option>`).join("")}</select></label>
@@ -97,6 +97,8 @@ function readBeastForm() {
   return d;
 }
 const BEAST_ACT = {
+  beastImgSet: el => pickImage(async big => { const n = el.dataset.n; await setBeastImg(n, big); (S.char.aspectImgs ||= {})["beast|" + n] = big; save(); render(); toast("Picture saved for every " + n); }),
+  beastImgDel: el => { const n = el.dataset.n; setBeastImg(n, ""); for (const k of ["beast|" + n]) if (S.char.aspectImgs) delete S.char.aspectImgs[k]; save(); render(); },
   beastCopy: (el, e) => { e?.stopPropagation(); beastEditOpen(el.dataset.n, true); },
   beastEdit: (el, e) => { e?.stopPropagation(); beastEditOpen(el.dataset.n, false); },
   beastNew: () => beastEditOpen(null, false),
@@ -110,7 +112,25 @@ const BEAST_ACT = {
       const p = c.pools.wildForms || []; const i = p.indexOf(orig); if (i >= 0) p[i] = d.name;
       if (c.aspectImgs?.["beast|" + orig]) { c.aspectImgs["beast|" + d.name] = c.aspectImgs["beast|" + orig]; delete c.aspectImgs["beast|" + orig]; } }
     c.ownBeasts[d.name] = { ...d, own: true }; delete c.ownBeasts[d.name].name;
-    if (S.modal.img) (c.aspectImgs ||= {})["beast|" + d.name] = S.modal.img;
+    if (S.modal.img) { setBeastImg(d.name, S.modal.img); (c.aspectImgs ||= {})["beast|" + d.name] = S.modal.img; }
+    else if (orig && orig !== d.name && S.beastImgs[orig]) setBeastImg(d.name, S.beastImgs[orig]);
     closeModal(); save(); render(); toast("Saved " + d.name); },
   beDel: () => { const c = S.char, n = S.modal.orig; if (c.ownBeasts) delete c.ownBeasts[n]; c.pools.wildForms = (c.pools.wildForms || []).filter(x => x !== n); closeModal(); save(); render(); toast(n + " deleted"); }
 };
+
+// ---------- beast pictures: one shared picture per beast for all your druids ----------
+// Kept on this device (DB "beastImgs"); a copy rides along inside each character that knows the form (c.aspectImgs["beast|…"]),
+// so export, import and GitHub sync carry it to other devices, where it joins the shared store again.
+S.beastImgs = S.beastImgs || {};
+async function loadBeastImgs() { try { S.beastImgs = (await DB.get("beastImgs")) || {}; } catch (e) { S.beastImgs = {}; } }
+// "" = picture removed on purpose (so copies inside other characters don't bring it back)
+function beastImg(name, c) { const s = (S.beastImgs || {})[name]; if (s === "") return ""; return s || ((c || S.char)?.aspectImgs || {})["beast|" + name] || ""; }
+async function setBeastImg(name, img) { S.beastImgs ||= {}; S.beastImgs[name] = img || ""; await DB.set("beastImgs", S.beastImgs); }
+// take pictures a character brought along into the shared store, and give the character copies of shared pictures for its forms
+async function syncBeastImgs(c) {
+  if (!c) return false; let gained = false, changed = false; const m = c.aspectImgs ||= {};
+  for (const k in m) if (k.startsWith("beast|")) { const n = k.slice(6); if (!(n in S.beastImgs)) { S.beastImgs[n] = m[k]; gained = true; } else if (S.beastImgs[n] === "") { delete m[k]; changed = true; } }
+  if (gained) await DB.set("beastImgs", S.beastImgs);
+  for (const n of c.pools?.wildForms || []) if (S.beastImgs[n] && m["beast|" + n] !== S.beastImgs[n]) { m["beast|" + n] = S.beastImgs[n]; changed = true; }
+  return changed;
+}
