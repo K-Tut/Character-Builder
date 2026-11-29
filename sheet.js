@@ -114,6 +114,8 @@ function advantageHints(c, D) {
   if (isBloodied(c, D) && D.feats.some(f => f.name === "Purple Dragon Commandant")) out.push("Last Stand (Purple Dragon Commandant)");
   return out;
 }
+// damage dialog with the effects of the chosen special ammunition
+function withAmmo(dmg, am) { return { ...dmg, riders: (dmg.riders || []).concat(ammoRiders(am)), note: [dmg.note, "🏹 " + am.name + (am.fx.magic ? " — counts as magical" : "")].filter(Boolean).join(" · ") }; }
 function damageRiders(c, D, a) {
   const out = [], W = a.kind === "weapon", melee = W && !a.ranged, T = a.dtype || (a.parts[0] || {}).type || "";
   const inv = (c.pools || {}).invocations || [];
@@ -131,7 +133,7 @@ function damageRiders(c, D, a) {
   if (W && D.subs.barbarian && /zealot/i.test(D.subs.barbarian.name)) out.push({ name: "Divine Fury", n: 1, s: 6, plus: Math.floor(D.cls.barbarian / 2), type: "radiant", note: "first hit each turn while raging" });
   if (W && (D.cls.cleric || 0) >= 7) out.push({ name: "Divine Strike", n: 1, s: 8, type: "radiant", note: "Blessed Strikes, once per turn" });
   if (a.wildRiders) a.wildRiders.forEach(r => out.push({ ...r, name: r.name + " (" + a.name + ")" }));
-  if (a.cond?.dice) { const m = a.cond.dice.match(/(\d*)d(\d+)/); if (m) out.push({ name: a.name + " extra", n: +(m[1] || 1), s: +m[2], type: dtFrom(a.cond.dice) || T, note: a.cond.note ? "when " + a.cond.note : "" }); }
+  if (a.cond?.dice) { const m = a.cond.dice.match(/(\d*)d(\d+)/); if (m) out.push({ name: a.name + " extra", n: +(m[1] || 1), s: +m[2], type: dtFrom(a.cond.dice) || T, note: a.cond.note ? "when " + a.cond.note : "", res: a.condKey || "" }); }
   if (W && (c.play.conditions || []).includes("Giant's Might")) { const fl = D.cls.fighter || 0; out.push({ name: "Giant's Might", n: 1, s: fl >= 18 ? 10 : fl >= 10 ? 8 : 6, type: T, note: "once per turn", auto: true }); }
   if (W && a.heavy && D.feats.some(f => f.name === "Great Weapon Master")) out.push({ name: "Great Weapon Master", flat: D.pb, type: T, note: "Heavy Weapon Mastery — on a hit with the Attack action on your turn", auto: true });
   const style = n => (c.pools?.fightingStyle || []).includes(n) || D.feats.some(f => f.name === n);
@@ -223,7 +225,7 @@ function renderSheet() {
   </div>
   <div class="card"><div class="row"><h3 style="margin:0">Attacks</h3><span class="right row" style="gap:6px"><button class="small ghost" data-act="wpnNew" title="Add a weapon (also goes into your equipment)">＋ Weapon</button><button class="small ghost" data-act="spAtkNew" title="Add an attack from one of your spells">＋ Spell attack</button></span></div>
     ${S.ui.wpnAdd ? `<div class="row small addwpn"><select id="addw2">${WEAPONS.map(w => `<option>${w.name}</option>`).join("")}</select><label>Magic +<select id="addw2m">${[0, 1, 2, 3].map(n => `<option>${n}</option>`).join("")}</select></label><button class="small" data-act="wpnAdd">Add</button><a href="#" data-act="wpnNew">cancel</a></div>` : ""}
-    ${D.attacks.length || D.spellAttacks.length ? `<table class="t"><tr><th>Attack</th><th class="num">Hit / DC</th><th>Damage</th></tr>${D.attacks.map((a, i) => `<tr><td><b>${esc(a.name)}</b><div class="small muted">${esc(a.baseProps)}${a.mastery ? ` <span class="chip acc mastchip" data-act="mastInfo" data-i="${i}" title="What does ${esc(a.mastery)} do?">Mastery: ${esc(a.mastery)} ${(S.ui.mastOpen || {})[i] ? "▾" : "ⓘ"}</span>` : ""}${a.notes ? " · " + esc(a.notes) : ""}</div></td><td class="num big roll${glowIf(a.buffHit)}" style="font-size:17px" ${ATK("w" + i, "hit")}>${sgn(a.hit)}</td><td class="roll${glowIf(D.buffed.dmg)}" ${ATK("w" + i, "dmg")}>${a.parts.map(partText).join(" + ")}${(a.featDmg || []).length ? ` <span class="small muted">(${esc(a.featDmg.join(", "))})</span>` : ""}${D.buffed.dmg ? ` <span class="buffplus">+ ${esc(D.buffed.dmg.join(", "))}</span>` : ""}</td></tr>
+    ${D.attacks.length || D.spellAttacks.length ? `<table class="t"><tr><th>Attack</th><th class="num">Hit / DC</th><th>Damage</th></tr>${D.attacks.map((a, i) => `<tr><td><b>${esc(a.name)}</b><div class="small muted">${esc(a.baseProps)}${a.mastery ? ` <span class="chip acc mastchip" data-act="mastInfo" data-i="${i}" title="What does ${esc(a.mastery)} do?">Mastery: ${esc(a.mastery)} ${(S.ui.mastOpen || {})[i] ? "▾" : "ⓘ"}</span>` : ""}${a.notes ? " · " + esc(a.notes) : ""}${a.ammoKind ? ` · <span class="${ammoFor(c, a.ammoKind).some(x => x.qty > 0) ? "" : "warn"}">🏹 ${ammoFor(c, a.ammoKind).map(x => x.qty + " " + esc(x.name)).join(", ") || "no " + esc(a.ammoKind)}</span>` : ""}</div></td><td class="num big roll${glowIf(a.buffHit)}" style="font-size:17px" ${ATK("w" + i, "hit")}>${sgn(a.hit)}</td><td class="roll${glowIf(D.buffed.dmg)}" ${ATK("w" + i, "dmg")}>${a.parts.map(partText).join(" + ")}${(a.featDmg || []).length ? ` <span class="small muted">(${esc(a.featDmg.join(", "))})</span>` : ""}${D.buffed.dmg ? ` <span class="buffplus">+ ${esc(D.buffed.dmg.join(", "))}</span>` : ""}</td></tr>
       ${a.mastery && (S.ui.mastOpen || {})[i] ? `<tr class="mastrow"><td colspan="3"><div class="desc small">${masteryText(a, D)}</div></td></tr>` : ""}`).join("")}
       ${D.spellAttacks.map((a, i) => `<tr><td><b>${esc(a.name)}</b> <a href="#" class="small" data-act="spAtkEdit" data-i="${i}" title="Edit">✎</a><div class="small muted">Spell${a.mode === "save" ? " · " + ABILITY_NAMES[a.save] + " save" : ""}${a.note ? " · 📝 " + esc(a.note) : ""}</div></td>
         ${a.mode === "save" ? `<td class="num" style="font-size:15px"><b>DC ${a.dc}</b><div class="small muted">${ABBR[a.save]}</div></td>` : `<td class="num big roll" style="font-size:17px" ${ATK("s" + i, "hit")}>${sgn(a.hit)}</td>`}
@@ -758,8 +760,9 @@ const ACT = {
   atkRoll: (el, e) => { e.stopPropagation(); const c = S.char, D = derive(c), a = attackById(D, el.dataset.at); if (!a) return;
     const dmg = { title: a.name + " damage", parts: a.parts, riders: damageRiders(c, D, a), note: a.note || "", minDie: a.gwf ? { v: 3, label: "Great Weapon Fighting" } : null };
     const adv = advantageHints(c, D);
-    if (el.dataset.k === "hit") Dice.ask({ kind: "d20", title: a.name + " attack", mod: a.hit, then: dmg, suggest: adv.length ? "adv" : "", why: adv.join(" · ") });
-    else Dice.ask({ kind: "dmg", ...dmg }); },
+    const ammo = a.ammoKind ? { kind: a.ammoKind, list: ammoFor(c, a.ammoKind), sel: (S.ui.ammoSel || {})[a.name] || "" } : null;
+    if (el.dataset.k === "hit") Dice.ask({ kind: "d20", title: a.name + " attack", mod: a.hit, then: dmg, suggest: adv.length ? "adv" : "", why: adv.join(" · "), ammo });
+    else { const am = ammo && ammo.list.find(x => x.special && x.name === ammo.sel); Dice.ask({ kind: "dmg", ...(am ? withAmmo(dmg, am) : dmg) }); } },
   wpnNew: () => { S.ui.wpnAdd = !S.ui.wpnAdd; render(); },
   wpnAdd: () => { const n = $("#addw2").value; S.char.weapons.push({ name: n, base: n, magic: +$("#addw2m").value || 0 }); S.ui.wpnAdd = false; save(); render(); toast(n + " added to your equipment"); },
   spAtkNew: () => openModal({ type: "spellAtk", i: -1, d: { spell: "", name: "", caster: derive(S.char).casters[0]?.cls || "species", mode: "atk", save: "dex", hitBonus: 0, parts: [{ f: "", type: "" }], note: "" } }),

@@ -86,6 +86,7 @@ const Dice = {
       else if (v.startsWith("pts:")) { const L = +v.slice(4); n += (r.per || 0) * (L - r.lvl); spend = { kind: "pts", lvl: L }; lbl += ` (lvl ${L}, ${SPELL_POINT_COST[L]} pts)`; }
       else if (v.startsWith("slot:")) { const L = +v.slice(5); n += (r.per || 0) * (L - r.lvl); spend = { kind: "slot", lvl: L }; lbl += ` (lvl ${L})`; }
     }
+    if (r.res) spend = { kind: "res", key: r.res };
     if (r.flat) c.extras.push({ flat: r.flat, type: r.type, label: lbl, rider: i });
     else c.extras.push({ n, s: r.s, sign: r.sign || 1, type: r.type, label: lbl, spend, rider: i });
   },
@@ -111,7 +112,8 @@ const Dice = {
         const first = o.findIndex(x => !x.includes("disabled"));
         opts = `<select id="rsl${i}" class="small">${o.map((x, k) => k === first ? x.replace("<option", "<option selected") : x).join("")}</select>`;
       }
-      return `<div class="rider"><button class="small ghost" data-act="diceRider" data-i="${i}">+ ${esc(r.name)}</button><span class="small muted">${r.flat ? sgn(r.flat) : r.n + "d" + r.s}${r.per ? ` +${r.per}d${r.s}/level` : ""} ${dtIcon(r.type, "inl")}${r.note ? " · " + esc(r.note) : ""}</span>${opts}</div>`;
+      const resLeft = r.res && D ? (D.resources.find(x => x.key === r.res)?.max || 0) - (P.used[r.res] || 0) : null;
+      return `<div class="rider"><button class="small ghost" data-act="diceRider" data-i="${i}" ${resLeft != null && resLeft <= 0 ? "disabled" : ""}>+ ${esc(r.name)}</button>${resLeft != null ? `<span class="small chip">${resLeft} left</span>` : ""}<span class="small muted">${r.flat ? sgn(r.flat) : r.n + "d" + r.s}${r.per ? ` +${r.per}d${r.s}/level` : ""} ${dtIcon(r.type, "inl")}${r.note ? " · " + esc(r.note) : ""}</span>${opts}</div>`;
     }).join("");
     box.innerHTML = `<div class="dicecard">
       <div class="row"><b style="font-size:17px">${esc(c.title)}</b><a href="#" class="right" data-act="diceClose" style="font-size:20px;text-decoration:none">✕</a></div>
@@ -119,6 +121,7 @@ const Dice = {
       <div class="diceformula">${base}${ex ? " " + ex : ""}${c.bonus ? ` <span class="chip acc">${sgn(+c.bonus)}</span>` : ""}${exh ? ` <span class="chip warn">exhaustion −${exh}</span>` : ""}</div>
       ${c.note ? `<div class="small" style="margin:-2px 0 6px">📝 ${esc(c.note)}</div>` : ""}
       ${riders ? `<div class="riders"><div class="small muted">Add to this hit:</div>${riders}</div>` : ""}
+      ${d20 && c.ammo ? this.ammoUI(c.ammo) : ""}
       <div class="row small" style="margin:6px 0">${d20 ? `<button class="ghost small" data-act="diceEx" data-n="1" data-s="4" data-g="1">+1d4 Bless/Guidance</button><button class="ghost small" data-act="diceEx" data-n="1" data-s="4" data-g="-1">−1d4 Bane</button>` : `<button class="ghost small" data-act="diceEx" data-n="1" data-s="6" data-g="1">+1d6</button><button class="ghost small" data-act="diceEx" data-n="2" data-s="6" data-g="1">+2d6</button>`}</div>
       <div class="row small">Add <select id="dxn">${[1, 2, 3, 4, 5, 6, 8, 10].map(n => `<option>${n}</option>`).join("")}</select>
         <select id="dxs">${[4, 6, 8, 10, 12, 20].map(s => `<option value="${s}">d${s}</option>`).join("")}</select>${d20 ? "" : dtSelect("dxt", "")}
@@ -130,8 +133,23 @@ const Dice = {
         : c.crit ? `<button data-act="diceGo" data-m="crit">Roll critical damage</button><button class="ghost" data-act="diceGo" data-m="normal">Roll normal</button>`
         : `<button data-act="diceGo" data-m="normal">Roll</button><button class="ghost" data-act="diceGo" data-m="crit">Critical hit (double dice)</button>`}</div></div>`;
   },
+  ammoUI(am) {
+    if (!am.list.length) return `<div class="small warn" style="margin:4px 0">🏹 No ${esc(am.kind)} in your items — buy some in the shop (Adventuring Gear).</div>`;
+    const sel = am.list.find(x => x.name === am.sel && x.qty > 0) || am.list.find(x => x.qty > 0) || am.list[0];
+    return `<label class="small ammosel">🏹 Shoot with <select id="ammoSel">${am.list.map(x => `<option value="${esc(x.name)}" ${x === sel ? "selected" : ""} ${x.qty > 0 ? "" : "disabled"}>${esc(x.name)} (${x.qty} left)${x.special ? " ★" : ""}</option>`).join("")}</select></label>`;
+  },
+  // uses up one piece of ammunition and puts its effects into the damage dialog
+  useAmmo(c) {
+    const am = c.ammo, v = document.getElementById("ammoSel")?.value; if (!am || !v || !S.char) return;
+    const it = (S.char.items || []).find(x => x.name === v), x = am.list.find(y => y.name === v); if (!it || !x) return;
+    it.qty = Math.max(0, (it.qty == null ? 1 : +it.qty || 0) - 1);
+    (S.ui.ammoSel ||= {})[c.title.replace(/ attack$/, "")] = v;
+    if (x.special && c.then && typeof withAmmo === "function") c.then = withAmmo(c.then, x);
+    save(); render(); toast(`${v}: ${it.qty} left`);
+  },
   go(mode) {
     const c = this.cur; this.cur.bonus = +(document.getElementById("dxb")?.value || 0);
+    if (c.kind === "d20" && c.ammo) this.useAmmo(c);
     let dice = [], flat = +c.bonus || 0; const tflat = {};
     const T0 = c.kind === "dmg" ? dtKey(c.parts[0]?.type) : "";
     if (c.kind === "d20") {
