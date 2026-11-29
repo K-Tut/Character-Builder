@@ -2,13 +2,15 @@
 /* ============ SHOP: buy mundane equipment with your coins ============ */
 const SHOP_CATS = ["Weapons", "Armor", "Adventuring Gear", "Tools", "Mounts & Vehicles", "Trinkets", "★ Own items"];
 // your own items (saved on this device; a character that has one carries its picture and text, so it travels with exports)
-function customShopItems() { return (S.customItems || []).map(ci => ({ id: "u:" + ci.id, name: ci.name, cat: "★ Own items", sub: "★ Own items", cost: Math.round((+ci.gp || 0) * 100), kind: "item", custom: ci })); }
+function customShopItems() { return (S.customItems || []).map(ci => ({ id: "u:" + ci.id, name: ci.name, cat: "★ Own items", sub: "★ Own items", cost: Math.round((+ci.gp || 0) * 100), kind: "item", custom: ci,
+  info: [ci.base && "based on " + ci.base, +ci.magic ? "+" + ci.magic : "", ci.extra && "+" + ci.extra, ci.cond?.dice && "+" + ci.cond.dice + " " + (ci.cond.note ? "when " + ci.cond.note : ""), ci.freeSpell && ci.freeSpell + " 1×/Long Rest"].filter(Boolean).join(" · ") })); }
 async function saveCustomItems() { await DB.set("customItems", S.customItems || []); S.ui.shopCache = null; }
 // pull own items out of an imported character into this device's shop
 async function mergeCustomItems(c) {
   let changed = false; S.customItems ||= [];
-  for (const it of c.items || []) if (it.custom && it.name && !S.customItems.some(x => norm(x.name) === norm(it.name))) {
-    S.customItems.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: it.name, gp: it.gp || 0, desc: it.desc || "", img: it.img || "", note: it.note || "" }); changed = true; }
+  for (const it of (c.items || []).concat((c.weapons || []).filter(w => w.custom))) if (it.custom && it.name && !S.customItems.some(x => norm(x.name) === norm(it.name))) {
+    S.customItems.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: it.name, gp: it.gp || 0, desc: it.desc || "", img: it.img || "", note: it.note || "",
+      base: it.base && it.custom && c.weapons.includes(it) ? it.base : "", magic: it.magic || 0, extra: it.extra || "", cond: it.cond || null, freeSpell: it.freeSpell || "" }); changed = true; }
   if (changed) await saveCustomItems();
 }
 function resizeImage(file, max = 320) {
@@ -25,11 +27,22 @@ function ciForm() {
         <input id="ci_name" placeholder="Item name" value="${esc(e.name || "")}">
         <div class="row small"><label>Price <input id="ci_gp" type="number" min="0" step="0.01" value="${+e.gp || 0}" style="width:80px"> gp</label><input id="ci_note" placeholder="Short note (e.g. rare, attunement)" value="${esc(e.note || "")}" style="flex:1;min-width:120px"></div>
       </div></div>
+    <div class="cimagic">
+      <label class="small">Based on <select id="ci_base" data-act="ciBase"><option value="">— a plain item —</option>${WEAPONS.filter(w => w.cat !== "unarmed").map(w => `<option ${e.base === w.name ? "selected" : ""}>${esc(w.name)}</option>`).join("")}</select></label>
+      ${e.base ? `<div class="row small"><label>Magic bonus <select id="ci_magic">${[0, 1, 2, 3].map(n => `<option value="${n}" ${+e.magic === n ? "selected" : ""}>${n ? "+" + n : "none"}</option>`).join("")}</select></label>
+        <label class="grow">Extra damage on every hit <input id="ci_extra" value="${esc(e.extra || "")}" placeholder="e.g. 1d6 fire"></label></div>
+      <div class="row small"><label class="grow">Extra damage only sometimes <input id="ci_cdice" value="${esc(e.cond?.dice || "")}" placeholder="e.g. 1d8 radiant" style="width:140px"></label>
+        <label class="grow">when… <input id="ci_cnote" value="${esc(e.cond?.note || "")}" placeholder="e.g. the target is Undead (silvered bolts)"></label></div>` : ""}
+      <div class="row small"><label class="grow">Spell it can cast once per Long Rest (no slot) <input id="ci_spell" list="ci_spells" value="${esc(e.freeSpell || "")}" placeholder="e.g. Divine Smite"></label></div>
+      <datalist id="ci_spells">${(S.idx.spellList || []).filter(s => s.level > 0).slice(0, 600).map(s => `<option>${esc(s.name)}</option>`).join("")}<option>Divine Smite</option></datalist>
+    </div>
     <textarea id="ci_desc" placeholder="Description — what does it do?" style="margin-top:8px;min-height:110px">${esc(e.desc || "")}</textarea>
     ${e.img ? `<a href="#" class="small" data-act="ciImgDel">remove picture</a>` : ""}
     <div class="row" style="margin-top:8px">${e.id ? `<button class="ghost small" data-act="ciDel">🗑 Delete item</button>` : ""}<span class="grow"></span><button class="ghost" data-act="ciCancel">Cancel</button><button data-act="ciSave">Save item</button></div></div>`;
 }
-function readCiForm() { const e = S.modal.edit, v = id => document.getElementById(id); if (!v("ci_name")) return; e.name = v("ci_name").value; e.gp = +v("ci_gp").value || 0; e.note = v("ci_note").value; e.desc = v("ci_desc").value; }
+function readCiForm() { const e = S.modal.edit, v = id => document.getElementById(id); if (!v("ci_name")) return; e.name = v("ci_name").value; e.gp = +v("ci_gp").value || 0; e.note = v("ci_note").value; e.desc = v("ci_desc").value;
+  e.base = v("ci_base")?.value || ""; e.freeSpell = (v("ci_spell")?.value || "").trim();
+  if (v("ci_magic")) { e.magic = +v("ci_magic").value || 0; e.extra = v("ci_extra").value.trim(); const cd = v("ci_cdice").value.trim(); e.cond = cd ? { dice: cd, note: v("ci_cnote").value.trim() } : null; } }
 function trinketList() {
   const out = [];
   for (const p of Object.values(S.wiki.pages || {})) for (const [t, txt] of p.sections || []) {
@@ -101,8 +114,10 @@ function addInventory(c, it, n) {
   if (it.kind === "armor" && !c.armor) { c.armor = it.armorKey; n--; }
   if (it.kind === "shield" && !c.shield) { c.shield = true; n--; }
   if (n <= 0) return;
+  if (it.custom && it.custom.base) { const ci = it.custom;   // own weapon: goes to Attacks with its extras
+    for (let i = 0; i < n; i++) c.weapons.push({ name: ci.name, base: ci.base, magic: +ci.magic || 0, extra: ci.extra || "", cond: ci.cond || null, freeSpell: ci.freeSpell || "", custom: true, desc: ci.desc || "", img: ci.img || "", note: ci.note || "", gp: +ci.gp || 0 }); return; }
   if (it.custom) { const ci = it.custom, ex = c.items.find(x => x.custom && norm(x.name) === norm(ci.name));
-    if (ex) ex.qty = (+ex.qty || 1) + n; else c.items.push({ name: ci.name, qty: n, note: ci.note || "", desc: ci.desc || "", img: ci.img || "", gp: +ci.gp || 0, custom: true }); return; }
+    if (ex) ex.qty = (+ex.qty || 1) + n; else c.items.push({ name: ci.name, qty: n, note: ci.note || "", desc: ci.desc || "", img: ci.img || "", gp: +ci.gp || 0, custom: true, freeSpell: ci.freeSpell || "" }); return; }
   const name = it.invName || it.name, qty = n * (it.bundle || 1);
   const ex = c.items.find(x => (x.name || "").toLowerCase() === name.toLowerCase());
   if (ex) ex.qty = (+ex.qty || 1) + qty; else c.items.push({ name, qty, note: "" });
@@ -123,6 +138,7 @@ Object.assign(ACT, {
   }
 });
 Object.assign(CHG, { shopFree: el => { S.modal.free = el.checked; },
+  ciBase: () => { readCiForm(); renderModal(); },
   ciImg: async el => { readCiForm(); const f = el.files[0]; if (!f) return; try { S.modal.edit.img = await resizeImage(f); } catch (e) { toast("Could not read that picture"); } renderModal(); } });
 Object.assign(ACT, {
   ciNew: () => { S.modal.edit = { name: "", gp: 0, desc: "", img: "", note: "" }; renderModal(); },

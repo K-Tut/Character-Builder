@@ -419,6 +419,8 @@ function derive(c) {
     for (const lv in src.spells) if (D.level >= +lv) src.spells[lv].forEach(n => { if (!D.alwaysSpells.some(s => s.name === n)) D.alwaysSpells.push({ name: n, cls: x.cls, src: src.name }); }); });
   const spSpells = { ...(sp?.spells || {}) }; for (const lv in spc.spells || {}) spSpells[lv] = [...(spSpells[lv] || []), ...spc.spells[lv]];
   for (const lv in spSpells) if (D.level >= +lv || (D.level === 0 && +lv === 1)) spSpells[lv].forEach(n => D.alwaysSpells.push({ name: n, cls: "species", src: sp.name + (c.species.choice ? " (" + c.species.choice + ")" : "") }));
+  // spells an item can cast (own items: "Spell it can cast once per Long Rest")
+  (c.weapons || []).concat(c.items || []).forEach(it => { if (it.freeSpell && !D.alwaysSpells.some(x => norm(x.name) === norm(it.freeSpell))) D.alwaysSpells.push({ name: it.freeSpell, cls: "feat", src: it.name }); });
   // spells from feats (Magic Initiate, Fey Touched, Shadow Touched …)
   D.featSpells = []; D.featCasters = [];
   D.feats.forEach(f => { if (typeof FEAT_SPELLS === "undefined" || !FEAT_SPELLS[f.name]) return; const ab = f.picks?.abil || f.abil; if (!ab || !D.mod[ab]?.toString) return;
@@ -466,6 +468,7 @@ function derive(c) {
   for (const k in D.subs) for (const lv in D.subs[k].freeCasts || {}) if (D.cls[k] >= +lv) D.subs[k].freeCasts[lv].forEach(n => addFree(n, D.subs[k].name, n));
   for (const r of D.restChoices || []) if (r.pick && r.ch.free?.[r.pick]) r.ch.free[r.pick].forEach(n => addFree(n, r.sub.name + " (" + r.pick + ")", r.ch.label));
   (D.featSpells || []).forEach(s => { if (s.free) { const si = spellInfo(s.name); if (!si || si.level > 0) addFree(s.name, s.src, s.src); } });
+  (c.weapons || []).concat(c.items || []).forEach(it => { if (it.freeSpell) addFree(it.freeSpell, it.name, it.name); });
   (c.freeCasts || []).forEach(n => addFree(n, "Added by you", n));
   // resources you added to a feature yourself
   for (const fk in c.featRes || {}) (c.featRes[fk] || []).forEach((r, i) => D.resources.push({ key: "fr_" + norm(fk).replace(/ /g, "_") + "_" + i, name: r.name || "Resource", max: +r.uses || 0, reset: r.reset || "LR", feature: r.feature || "", src: "Added by you", featKey: fk, idx: i, manual: true }));
@@ -504,7 +507,7 @@ function derive(c) {
     if (exDice) parts.push({ f: exDice[0].replace(/\s+/g, ""), type: exType });
     const gwf = !ranged && (props.includes("two-handed") || (props.includes("versatile") && !c.shield)) && (styles.includes("Great Weapon Fighting") || D.feats.some(f => f.name === "Great Weapon Fighting"));
     if (props.includes("heavy") && hasFeat("Great Weapon Master")) featDmg.push("GWM +" + D.pb);
-    return { kind: "weapon", parts, dtype, ranged, heavy: props.includes("heavy"), thrown: props.includes("thrown"), featDmg, gwf, dmgFormula, name: w.name || base.name, mastery, ab, abMod: D.mod[ab], baseProps: base.props, props: [base.props, mastery && "Mastery: " + mastery].filter(Boolean).join("; "), hit, dmg: dmg + (w.extra ? " + " + w.extra : ""), formula: `d20+${ABBR[ab]}${proficient ? "+Prof" : ""}${magic ? "+" + magic : ""}`, dformula: `${dice}+${ABBR[ab]}`, notes: w.notes || "" };
+    return { kind: "weapon", parts, dtype, ranged, heavy: props.includes("heavy"), thrown: props.includes("thrown"), featDmg, gwf, cond: w.cond || null, freeSpell: w.freeSpell || "", dmgFormula, name: w.name || base.name, mastery, ab, abMod: D.mod[ab], baseProps: base.props, props: [base.props, mastery && "Mastery: " + mastery].filter(Boolean).join("; "), hit, dmg: dmg + (w.extra ? " + " + w.extra : ""), formula: `d20+${ABBR[ab]}${proficient ? "+Prof" : ""}${magic ? "+" + magic : ""}`, dformula: `${dice}+${ABBR[ab]}`, notes: [w.notes, w.custom ? w.note : "", w.cond?.dice ? "+" + w.cond.dice + (w.cond.note ? " when " + w.cond.note : "") : "", w.freeSpell ? w.freeSpell + " 1×/Long Rest" : ""].filter(Boolean).join(" · ") };
   });
 
   // spell attacks you added in the Attacks card

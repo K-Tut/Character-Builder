@@ -117,7 +117,9 @@ function advantageHints(c, D) {
 function damageRiders(c, D, a) {
   const out = [], W = a.kind === "weapon", melee = W && !a.ranged, T = a.dtype || (a.parts[0] || {}).type || "";
   const inv = (c.pools || {}).invocations || [];
-  if (melee) SMITES.forEach(([name, lvl, n, s, per, type]) => { if (hasSpell(c, D, name) || (name === "Divine Smite" && (D.cls.paladin || 0) >= 2)) out.push({ name, spell: true, lvl, n, s, per, type, freeKey: D.freeCast[norm(name)] }); });
+  // smites: melee hits — or any hit with an own weapon that grants that smite itself (e.g. a crossbow with Divine Smite 1×/LR)
+  SMITES.forEach(([name, lvl, n, s, per, type]) => { const own = W && norm(a.freeSpell || "") === norm(name);
+    if ((melee || own) && (own || hasSpell(c, D, name) || (name === "Divine Smite" && (D.cls.paladin || 0) >= 2))) out.push({ name, spell: true, lvl, n, s, per, type, freeKey: D.freeCast[norm(name)] }); });
   if (melee && inv.includes("Eldritch Smite") && D.pact) out.push({ name: "Eldritch Smite", spell: true, pactOnly: true, lvl: 1, n: 2, s: 8, per: 1, type: "force", note: "target can be knocked Prone" });
   if (melee && (D.cls.paladin || 0) >= 11) out.push({ name: "Radiant Strikes", n: 1, s: 8, type: "radiant", auto: true });
   if (W && hasSpell(c, D, "Divine Favor")) out.push({ name: "Divine Favor", n: 1, s: 4, type: "radiant", note: "while the spell lasts" });
@@ -129,6 +131,7 @@ function damageRiders(c, D, a) {
   if (W && D.subs.barbarian && /zealot/i.test(D.subs.barbarian.name)) out.push({ name: "Divine Fury", n: 1, s: 6, plus: Math.floor(D.cls.barbarian / 2), type: "radiant", note: "first hit each turn while raging" });
   if (W && (D.cls.cleric || 0) >= 7) out.push({ name: "Divine Strike", n: 1, s: 8, type: "radiant", note: "Blessed Strikes, once per turn" });
   if (a.wildRiders) a.wildRiders.forEach(r => out.push({ ...r, name: r.name + " (" + a.name + ")" }));
+  if (a.cond?.dice) { const m = a.cond.dice.match(/(\d*)d(\d+)/); if (m) out.push({ name: a.name + " extra", n: +(m[1] || 1), s: +m[2], type: dtFrom(a.cond.dice) || T, note: a.cond.note ? "when " + a.cond.note : "" }); }
   if (W && (c.play.conditions || []).includes("Giant's Might")) { const fl = D.cls.fighter || 0; out.push({ name: "Giant's Might", n: 1, s: fl >= 18 ? 10 : fl >= 10 ? 8 : 6, type: T, note: "once per turn", auto: true }); }
   if (W && a.heavy && D.feats.some(f => f.name === "Great Weapon Master")) out.push({ name: "Great Weapon Master", flat: D.pb, type: T, note: "Heavy Weapon Mastery — on a hit with the Attack action on your turn", auto: true });
   const style = n => (c.pools?.fightingStyle || []).includes(n) || D.feats.some(f => f.name === n);
