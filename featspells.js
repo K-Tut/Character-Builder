@@ -7,6 +7,7 @@ const FEAT_SPELLS = {
   "Fey Touched": { fixed: ["Misty Step"], freeFixed: true, slots: [{ key: "s1", lvl: 1, schools: ["Divination", "Enchantment"], label: "Level 1 Divination or Enchantment spell", free: true }] },
   "Shadow Touched": { fixed: ["Invisibility"], freeFixed: true, slots: [{ key: "s1", lvl: 1, schools: ["Illusion", "Necromancy"], label: "Level 1 Illusion or Necromancy spell", free: true }] },
   "Telepathic": { fixed: ["Detect Thoughts"], freeFixed: true },
+  "Familiar Friend": { fixed: ["Find Familiar"], freeFixed: true },
   "Telekinetic": { fixed: ["Mage Hand"] },
   "Ritual Caster": { slots: D => Array.from({ length: Math.max(1, D.pb) }, (_, i) => ({ key: "r" + i, lvl: 1, ritual: true, label: "Level 1 Ritual spell" })) },
   "Artificer Initiate": { slots: [{ key: "c1", lvl: 0, list: "artificer", label: "Artificer cantrip" }, { key: "s1", lvl: 1, list: "artificer", label: "Level 1 Artificer spell", free: true }] }

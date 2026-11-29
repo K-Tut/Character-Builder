@@ -62,9 +62,9 @@ BUFFS["Form of Dread"] = { min: 1, feature: true, icon: "👻", fx: {}, note: "T
 // resources whose use switches an effect on (spend a dot → banner + numbers)
 const RES_BUFF = { innate: "Innate Sorcery", dread: "Form of Dread" };
 // switch a feature buff on (called when you spend Innate Sorcery / Form of Dread or pick a Celestial Revelation form)
-function featureBuff(c, name, resKey) {
+function featureBuff(c, name, resKey, mode) {
   const P = c.play; P.buffs = (P.buffs || []).filter(b => !(b.res && b.res === resKey));
-  P.buffs.push({ id: "b" + Date.now().toString(36), spell: name, target: "self", lvl: 1, at: Date.now(), res: resKey });
+  P.buffs.push({ id: "b" + Date.now().toString(36), spell: name, target: "self", lvl: 1, at: Date.now(), res: resKey, mode: mode || "" });
   const B = buffInfo(name); if (B?.onStart) setTimeout(() => B.onStart(c, derive(c)), 50);
 }
 // the picture of an active transformation (Form of Dread, Celestial Revelation …) if you added one
@@ -80,7 +80,7 @@ function buffFeatures(D) {
 }
 const buffInfo = name => BUFFS[name] || BUFFS[Object.keys(BUFFS).find(k => norm(k) === norm(name))];
 function buffFx(b) { const B = buffInfo(b.spell); if (!B) return {}; const m = B.modes?.[b.mode] || {}; return { ...(B.fx || {}), ...(m.fx || {}) }; }
-function buffNote(b) { const B = buffInfo(b.spell); return (B?.modes?.[b.mode]?.note) || B?.note || ""; }
+function buffNote(b) { const B = buffInfo(b.spell); if (B?.noteFn) return B.noteFn(b); return (B?.modes?.[b.mode]?.note) || B?.note || ""; }
 function buffDur(B) { if (B.label) return B.label; const m = B.min; return m >= 1440 ? m / 1440 + " day" + (m > 1440 ? "s" : "") : m >= 60 ? m / 60 + " hour" + (m > 60 ? "s" : "") : m + " minute" + (m > 1 ? "s" : ""); }
 const buffsOn = (c, target) => (c.play?.buffs || []).filter(b => b.target === target && buffInfo(b.spell));
 
@@ -101,6 +101,7 @@ function applyBuffsSelf(c, D) {
       (D.spellAttacks || []).forEach(a => { if (a.mode === "save" && typeof a.dc === "number") a.dc += f.spellDC; }); mark("dc", b.spell); }
     if (f.spellAdv) { D.spellAdv = (D.spellAdv || []).concat(b.spell); mark("spellatk", b.spell); }
     if (f.atkAdv) D.atkAdv = (D.atkAdv || []).concat(b.spell);
+    if (f.wildShape && typeof applyWildShape === "function") applyWildShape(c, D, b, mark);
     if (f.hitCha) { const h = Math.max(1, D.mod.cha); D.attacks.forEach(a => { if (!a.ranged || true) { a.hit += h; a.buffHit = (a.buffHit || []).concat(b.spell); } }); mark("hit", b.spell); }
     if (f.fly) { D.flyNote = b.spell; mark("speed", b.spell); }
   }

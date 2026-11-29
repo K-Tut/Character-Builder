@@ -435,6 +435,9 @@ FEATS["Purple Dragon Commandant"] = { ...(FEATS["Purple Dragon Commandant"] || {
 FEATS["Purple Dragon Rook"] = { ...(FEATS["Purple Dragon Rook"] || {}), cat: "origin", src: "Heroes of Faerûn",
   picks: [{ key: "entreat", label: "Entreat (skill proficiency)", opts: ["Insight", "Performance", "Persuasion"], grant: "prof" }],
   res: { name: "Rallying Cry", reset: "LR", n: () => 1, note: "on Initiative: PB creatures within 30 ft gain Heroic Inspiration" } };
+FEATS["Familiar Friend"] = { ...(FEATS["Familiar Friend"] || {}), cat: "origin",
+  picks: [{ key: "abil", label: "Spellcasting ability for Find Familiar", opts: ["int", "wis", "cha"] }],
+  res: { name: "Helpful Friend", reset: "LR", n: (l, c) => c.pb, note: "Advantage on a check with a proficient skill while your familiar is within 5 ft" } };
 FEATS["Zhentarim Tactics"] = { ...(FEATS["Zhentarim Tactics"] || {}), cat: "general", src: "Heroes of Faerûn", abil: ["dex", "cha"],
   picks: [{ key: "merc", label: "Versatile Merc (Expertise until your next Long Rest)", opts: "profSkills", grant: "exp", lr: true }] };
 

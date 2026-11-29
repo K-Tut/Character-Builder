@@ -1,4 +1,4 @@
-const APP_VERSION = "2026-11-29b";
+const APP_VERSION = "2026-11-29c";
 "use strict";
 /* ============ UI: state, binding, home, builder ============ */
 
@@ -400,7 +400,7 @@ function poolOptions(pk, D) {
   return [...set];
 }
 function poolLabel(pk) { return pk.startsWith("skills:") ? CLASSES[pk.slice(7)].name + " skill proficiencies" : POOLS[pk]?.label || pk; }
-const POOLS_WITH_INFO = new Set(["plans", "armorModel", "invocations", "metamagic", "maneuvers", "runes", "fightingStyle", "divineOrder", "primalOrder", "mastery"]);
+const POOLS_WITH_INFO = new Set(["wildForms", "plans", "armorModel", "invocations", "metamagic", "maneuvers", "runes", "fightingStyle", "divineOrder", "primalOrder", "mastery"]);
 const LANG_POOLS = new Set(["langOrigin", "langDeft", "langRogue"]);
 function optChoiceUI(pk, o, c, D) {
   const spec = OPTION_CHOICES[o]; if (!spec) return "";
@@ -439,7 +439,9 @@ function subOverview(cls, key, curLvl) {
 function poolPicker(pk, D, c, oldMax) {
   const p = D.pools[pk]; if (!p) return "";
   const cur = (c.pools[pk] || []);
-  const opts = poolOptions(pk, D);
+  let opts = poolOptions(pk, D);
+  if (POOLS[pk]?.filter) opts = opts.filter(o => POOLS[pk].filter(o, D) || cur.includes(o));
+  if (POOLS[pk]?.sort) opts = opts.slice().sort(POOLS[pk].sort);
   const isSkill = pk.startsWith("skills:") || ["skillful", "keenSenses", "skillsLore", "primalKnowledge", "spSkills"].includes(pk) || POOLS[pk]?.skill;
   const taken = isSkill ? new Set(D.profSkills.filter(s => !cur.includes(s))) : LANG_POOLS.has(pk) ? new Set((D.languages || []).filter(l => !cur.includes(l))) : new Set();
   const info = POOLS_WITH_INFO.has(pk);
@@ -458,7 +460,8 @@ function poolPicker(pk, D, c, oldMax) {
       ${cur.includes(o) ? optChoiceUI(pk, o, c, D) : ""}</div>`; };
   const pre = POOLS[pk]?.prereq;
   let body;
-  if (!pre) body = opts.map(o => row(o)).join("");
+  if (POOLS[pk]?.group) { let last = ""; body = opts.map(o => { const g = POOLS[pk].group(o); const head = g !== last ? `<div class="pgrp">${esc(g)}</div>` : ""; last = g; return head + row(o); }).join(""); }
+  else if (!pre) body = opts.map(o => row(o)).join("");
   else {
     const lvl = D.cls[POOLS[pk].prereqCls || "warlock"] || 0, word = POOLS[pk].prereqWord || "Warlock", groups = {};
     opts.forEach(o => { const l = (pre[o] || [1])[0]; (groups[l] ||= []).push(o); });

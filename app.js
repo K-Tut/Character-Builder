@@ -429,6 +429,7 @@ function derive(c) {
   D.resources = [];
   const pushRes = (r, l, src) => {
     const n = val(r.n, l, D); if (!n) return;
+    if (r.key === "wildshape" && typeof BEASTS !== "undefined") r = { ...r, forms: picked("wildForms").slice(0, D.pools.wildForms?.max || 0) };
     D.resources.push({ key: r.key, name: r.name, max: n, reset: typeof r.reset === "function" ? r.reset(l) : r.reset, note: r.note || "", die: r.die ? r.die(l, D) : "", feature: r.feature, src, forms: r.forms });
   };
   for (const k in D.cls) {
@@ -444,7 +445,7 @@ function derive(c) {
     list.forEach(r => { if (!D.resources.some(y => y.key === r.key)) pushRes(r, D.level, "Extra · " + (src.name || "")); });
   });
   D.feats.forEach(f => { const fd = FEATS[f.name]; if (fd?.res) pushRes({ key: "feat_" + norm(f.name), feature: f.name, ...fd.res }, D.level, f.name); });
-  if (sp && c.species.id === "human") D.resources.push({ key: "heroic", name: "Heroic Inspiration (Resourceful)", max: 1, reset: "LR", feature: "Resourceful", src: "Human" });
+  // Human Resourceful: Heroic Inspiration whenever you finish a Long Rest (set in lrFinish)
   const replaced = new Set(Object.entries(D.subs).filter(([k]) => D.cls[k] >= 3).flatMap(([, s]) => s.replaces || []));
   if (replaced.size) D.resources = D.resources.filter(r => !replaced.has(r.feature));
   if (D.spellPoints) D.resources = D.resources.filter(r => r.key !== "sorcery");
@@ -537,6 +538,7 @@ function classLine(D) {
 
 // ---------- option descriptions (invocations, metamagic, maneuvers, fighting styles…) ----------
 function optionText(pk, o) {
+  if (pk === "wildForms" && typeof beastSummary === "function") return beastSummary(o);
   if (pk === "plans") { const m = typeof MAGIC_ITEMS !== "undefined" && MAGIC_ITEMS[o];
     return m ? `${m.r}\n\n${m.t}\n\n${m.own ? "(Short summary — this item is not in the free SRD; see the book for the full text.)" : "(Text: SRD 5.2.1, CC-BY-4.0)"}` : "Not in the free SRD and no summary bundled yet — see the book."; }
   const name = String(o).replace(/\s*\((Slow|Nick|Push|Sap|Topple|Vex|Graze|Cleave)\)$/, "");

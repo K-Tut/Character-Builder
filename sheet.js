@@ -623,6 +623,8 @@ const ACT = {
   toggleOldSubs: (el, e) => { e.preventDefault(); S.ui.oldSubs = !S.ui.oldSubs; renderModal(); },
   useForm: el => { const c = S.char, r = derive(c).resources.find(x => x.key === el.dataset.k); if (!r) return; const used = c.play.used[r.key] || 0;
     if (used >= r.max) return toast("No uses left — finish a Long Rest"); c.play.used[r.key] = used + 1; (c.play.active ||= {})[r.key] = el.dataset.f;
+    if (r.key === "wildshape" && typeof BEASTS !== "undefined" && BEASTS[el.dataset.f]) { const D = derive(c), l = D.cls.druid || 0, t = isMoon(D) ? 3 * l : l;
+      featureBuff(c, "Wild Shape", r.key, el.dataset.f); if (t > (+c.play.temp || 0)) c.play.temp = t; save(); render(); toast(`You are a ${el.dataset.f} — ${t} Temporary HP`); return; }
     if (typeof featureBuff === "function" && buffInfo(el.dataset.f)) featureBuff(c, el.dataset.f, r.key); save(); render(); toast(el.dataset.f + " — active for 1 minute"); },
   endForm: el => { const c = S.char; if (c.play.active) delete c.play.active[el.dataset.k]; c.play.buffs = (c.play.buffs || []).filter(b => b.res !== el.dataset.k); save(); render(); },
   setBg: el => { const c = S.char; if (c.background.id !== el.dataset.id) { applyStartEquip(c, [], "bg"); (c.startEquip ||= {}).bg = ""; c.background = { id: el.dataset.id, mode: "21", plus2: "", plus1: "", tool: "", skills: [], p111: [] }; c.bgFeat = { picks: {} }; } save(); render(); },
@@ -703,6 +705,7 @@ const ACT = {
     if (S.modal) closeModal();
     const P = S.char.play, D = derive(S.char);
     Object.assign(P, { hp: D.hpMax, temp: 0, used: {}, slots: {}, pact: 0, hd: {}, ds: { s: 0, f: 0 }, active: {}, exhaustion: Math.max(0, (+P.exhaustion || 0) - 1) });
+    if (S.char.species?.id === "human") P.inspiration = true;   // Resourceful
     P.conditions = P.conditions.filter(x => x !== "Raging" && x !== "Concentrating" && !playToggles(D).some(t => t.name === x));
     restCompanions(S.char, true); restBuffs(S.char, true);
     const tmp = Math.max(0, ...(D.restChoices || []).map(r => r.pick && r.ch.lrTemp?.[r.pick] ? r.ch.lrTemp[r.pick](D.cls[r.cls], D) : 0)); if (tmp) P.temp = tmp;
