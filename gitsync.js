@@ -30,6 +30,15 @@ const GitSync = {
   slug(n) { return String(n || "character").normalize("NFKD").replace(/[^\w\- ]+/g, "").trim().replace(/ +/g, "_").slice(0, 40) || "character"; },
   async put(path, text, sha, msg) { return this.api("PUT", path, { message: msg, content: this.b64(text), branch: this.branch(), ...(sha ? { sha } : {}) }); },
   async del(path, sha, msg) { if (sha) return this.api("DELETE", path, { message: msg, sha, branch: this.branch() }); },
+  // character files: if the stored sha is out of date (an earlier sync stopped halfway, or another device wrote it), ask GitHub for the current one and try again
+  async putFile(path, text, sha, msg) {
+    try { return await this.put(path, text, sha, msg); }
+    catch (e) { if (!e.conflict) throw e; const cur = await this.api("GET", path); return this.put(path, text, cur?.sha, msg); }
+  },
+  async delFile(path, sha, msg) {
+    try { return await this.del(path, sha, msg); }
+    catch (e) { if (!e.conflict) throw e; const cur = await this.api("GET", path); if (cur?.sha) return this.del(path, cur.sha, msg); }
+  },
   clean(c) { const x = JSON.parse(JSON.stringify(c)); delete x._driveId; delete x._syncedAt; return x; },
 
   async run(retry = 0) {
@@ -47,7 +56,7 @@ const GitSync = {
       const tomb = (await DB.get("tombstones")) || {};
       const local = await DB.allChars(), have = new Set(local.map(c => c.id));
       // deleted on this device → delete in the repo
-      for (const id in tomb) { const e = idx.chars[id]; if (e && !have.has(id)) { await this.del(e.path, e.sha, "Delete " + (e.name || id)); delete idx.chars[id]; idx.deleted[id] = tomb[id]; dirty = true; } }
+      for (const id in tomb) { const e = idx.chars[id]; if (e && !have.has(id)) { await this.delFile(e.path, e.sha, "Delete " + (e.name || id)); delete idx.chars[id]; idx.deleted[id] = tomb[id]; dirty = true; } }
       for (const c of local) {
         const e = idx.chars[c.id], lu = c._updated || 0;
         if (!e && idx.deleted[c.id]) {
@@ -57,8 +66,8 @@ const GitSync = {
         if (!e || lu > e.u) {   // upload
           this.setStatus("syncing", "Uploading " + (c.name || "character") + "…");
           const path = F + "/" + this.slug(c.name) + "_" + c.id + ".json";
-          if (e && e.path !== path) await this.del(e.path, e.sha, "Rename " + (c.name || c.id));
-          const r = await this.put(path, JSON.stringify(this.clean(c), null, 1), e && e.path === path ? e.sha : undefined, (e ? "Update " : "Add ") + (c.name || c.id));
+          if (e && e.path !== path) await this.delFile(e.path, e.sha, "Rename " + (c.name || c.id));
+          const r = await this.putFile(path, JSON.stringify(this.clean(c), null, 1), e && e.path === path ? e.sha : undefined, (e ? "Update " : "Add ") + (c.name || c.id));
           idx.chars[c.id] = { u: lu, path, name: c.name || "", sha: r.content.sha }; dirty = true;
         } else if (e.u > lu) {   // download
           this.setStatus("syncing", "Downloading " + (e.name || "character") + "…");
@@ -85,7 +94,7 @@ const GitSync = {
         if ((S.view === "home" || changedOpen) && !S.modal && !typing) render();
       }
     } catch (e) {
-      if (e.conflict && retry < 2) { this.busy = false; return this.run(retry + 1); }   // another device wrote at the same moment
+      if (e.conflict && retry < 3) { this.busy = false; await new Promise(r => setTimeout(r, 800 + Math.random() * 1200)); return this.run(retry + 1); }   // another device wrote the index at the same moment
       this.setStatus("error", e.conflict ? "Another device was syncing — try again" : e.message);
     } finally { this.busy = false; }
   },
