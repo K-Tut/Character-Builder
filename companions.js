@@ -161,10 +161,7 @@ function renderCompanion(c, D, x) {
       <div class="muted small">${esc(c.name)}'s companion</div>
       <div class="heroact"><div class="herorow">${x.forms ? `<select data-act="compForm" data-k="${esc(x.key)}" class="compform">${x.forms.map(f => `<option ${f === st.form ? "selected" : ""}>${esc(f)}</option>`).join("")}</select>` : ""}${x.key === "steed" ? `<select data-act="compSlot" title="Spell slot level">${[2, 3, 4, 5, 6, 7, 8, 9].map(l => `<option value="${l}" ${l === (+st.slot || 2) ? "selected" : ""}>Level ${l} slot</option>`).join("")}</select>` : ""}<button class="ghost" data-act="compEdit" data-k="${esc(x.key)}">✎ Edit</button></div>
         <div class="herorow"><button class="ghost" data-act="compShow" data-k="">◀ Back to ${esc(c.name)}</button></div></div></div></div></div>`;
-  let hb = buffBanner(c, x.key);
-  // spells you can cast straight onto this companion (Battle Familiar on your familiar …)
-  const castable = Object.entries(BUFFS).filter(([n, B]) => B.compOnly?.includes(x.key) && hasAnySpell(c, D, n) && !buffsOn(c, x.key).some(b => b.spell === n));
-  if (castable.length) hb += `<div class="row" style="margin:0 0 12px">${castable.map(([n]) => { const si = spellInfo(n); return `<button data-act="castOpen" data-n="${esc(n)}" data-l="${si?.level ?? 2}" data-t="${esc(x.key)}">✨ Cast ${esc(n)} on ${esc(x.name)}</button>`; }).join("")}</div>`;
+  const hb = buffBanner(c, x.key);
   const cb = +s.checkBonus || 0, sk = typeof s.skills === "object" && s.skills ? s.skills : parseSkills(s.skills);
   const c1 = `<div class="card"><h3>Abilities</h3>${AB6.map(a => { const m = cmod(+ab[a] || 10) + cb, sv = s.saves?.[a] ?? m; return `<div class="abil" style="background:var(--${a})"><b>${ABILITY_NAMES[a]}</b><span class="num">${+ab[a] || 10}</span><span class="m roll" ${R(x.name + ": " + ABILITY_NAMES[a] + " check", m)}>${sgn(m)}</span><span class="roll" ${R(x.name + ": " + ABILITY_NAMES[a] + " save", sv)}>${sgn(sv)}</span></div>`; }).join("")}
       <p class="small muted" style="margin:6px 0 0">Tap a modifier to roll a check, the last column for a save.</p></div>
