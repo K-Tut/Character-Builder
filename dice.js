@@ -70,7 +70,8 @@ const Dice = {
     if (o.kind === "d20" && S.char && !o.suggest) { const m = String(o.title || "").match(/^(.+?) check$/i), D = derive(S.char), a = m && D.skillAdv?.[m[1]];
       if (a) { this.cur.suggest = "adv"; this.cur.why = a.join(", "); } }
     if (o.kind === "d20" && S.char && !this.cur.suggest) { const D = derive(S.char), t = String(o.title || "");
-      if (D.spellAdv && (/spell attack/i.test(t) || (D.spellAttacks || []).some(a => a.mode !== "save" && t.startsWith(a.name)))) { this.cur.suggest = "adv"; this.cur.why = D.spellAdv.join(", "); } }
+      if (D.atkAdv && (D.attacks || []).some(a => t.startsWith(a.name))) { this.cur.suggest = "adv"; this.cur.why = D.atkAdv.join(", ") + " (against that target)"; }
+      else if (D.spellAdv && (/spell attack/i.test(t) || (D.spellAttacks || []).some(a => a.mode !== "save" && t.startsWith(a.name)))) { this.cur.suggest = "adv"; this.cur.why = D.spellAdv.join(", "); } }
     if (o.kind === "d20" && S.char && typeof buffD20 === "function") buffD20(S.char, o.title).forEach(b => this.cur.extras.push(b));
     if (o.kind === "d20" && S.char && typeof checkBonusDice === "function") checkBonusDice(S.char, o.title).forEach(b => this.cur.extras.push({ n: b.n, s: b.s, sign: 1, label: b.label }));
     this.renderAsk();

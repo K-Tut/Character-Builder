@@ -486,8 +486,14 @@ function derive(c) {
     const magic = +w.magic || 0;
     let hit = D.mod[ab] + (proficient ? D.pb : 0) + magic + (ranged && styles.includes("Archery") ? 2 : 0);
     let dice = base.dmg;
+    const hasFeat = n => styles.includes(n) || D.feats.some(f => f.name === n);
+    const featDmg = [];   // shown next to the damage: where extra numbers come from
     if (base.cat === "unarmed" && D.cls.monk) dice = "1d" + at(step({ 1: 6, 5: 8, 11: 10, 17: 12 }), D.cls.monk);
-    const dmod = D.mod[ab] + magic;
+    else if (base.cat === "unarmed" && hasFeat("Unarmed Fighting")) { dice = !c.shield && c.weapons.every(x => (WEAPONS.find(y => y.name === x.base)?.cat || "unarmed") === "unarmed") ? "1d8" : "1d6"; featDmg.push("Unarmed Fighting"); }
+    else if (base.cat === "unarmed" && hasFeat("Tavern Brawler")) { dice = "1d4"; featDmg.push("Tavern Brawler"); }
+    // Dueling: +2 damage with a melee weapon in one hand (not two-handed)
+    const duel = !ranged && !props.includes("two-handed") && base.cat !== "unarmed" && hasFeat("Dueling") ? 2 : 0; if (duel) featDmg.push("Dueling +2");
+    const dmod = D.mod[ab] + magic + duel;
     const dmg = (dice === "1" && base.cat === "unarmed" && !D.cls.monk) ? `${Math.max(1, 1 + D.mod.str)} ${base.type}` : `${dice}${dmod ? sgn(dmod) : ""} ${base.type}`;
     const mastery = picked("mastery").some(m => m.startsWith(base.name + " (")) ? base.mastery : "";
     const exDice = (w.extra || "").match(/\d*d\d+(\s*[+-]\s*\d+)?/);
@@ -496,7 +502,8 @@ function derive(c) {
     const parts = [{ f: (dice === "1" && base.cat === "unarmed" && !D.cls.monk) ? String(Math.max(1, 1 + D.mod.str)) : `${dice}${dmod ? sgn(dmod) : ""}`, type: dtype }];
     if (exDice) parts.push({ f: exDice[0].replace(/\s+/g, ""), type: exType });
     const gwf = !ranged && (props.includes("two-handed") || (props.includes("versatile") && !c.shield)) && (styles.includes("Great Weapon Fighting") || D.feats.some(f => f.name === "Great Weapon Fighting"));
-    return { kind: "weapon", parts, dtype, ranged, heavy: props.includes("heavy"), gwf, dmgFormula, name: w.name || base.name, mastery, ab, abMod: D.mod[ab], baseProps: base.props, props: [base.props, mastery && "Mastery: " + mastery].filter(Boolean).join("; "), hit, dmg: dmg + (w.extra ? " + " + w.extra : ""), formula: `d20+${ABBR[ab]}${proficient ? "+Prof" : ""}${magic ? "+" + magic : ""}`, dformula: `${dice}+${ABBR[ab]}`, notes: w.notes || "" };
+    if (props.includes("heavy") && hasFeat("Great Weapon Master")) featDmg.push("GWM +" + D.pb);
+    return { kind: "weapon", parts, dtype, ranged, heavy: props.includes("heavy"), thrown: props.includes("thrown"), featDmg, gwf, dmgFormula, name: w.name || base.name, mastery, ab, abMod: D.mod[ab], baseProps: base.props, props: [base.props, mastery && "Mastery: " + mastery].filter(Boolean).join("; "), hit, dmg: dmg + (w.extra ? " + " + w.extra : ""), formula: `d20+${ABBR[ab]}${proficient ? "+Prof" : ""}${magic ? "+" + magic : ""}`, dformula: `${dice}+${ABBR[ab]}`, notes: w.notes || "" };
   });
 
   // spell attacks you added in the Attacks card

@@ -52,6 +52,11 @@ Object.assign(BUFFS, {
   "Inner Radiance": { min: 1, feature: true, icon: "☀️", fx: { pbDmg: "radiant" }, note: "Bright light 10 ft; at the end of each of your turns, creatures within 10 ft take Radiant damage = PB · once per turn +PB Radiant damage" },
   "Necrotic Shroud": { min: 1, feature: true, icon: "💀", fx: { pbDmg: "necrotic" }, note: "Creatures within 10 ft (not allies) make a Cha save or are Frightened of you until the end of your next turn · once per turn +PB Necrotic damage" }
 });
+Object.assign(BUFFS, {
+  "Vow of Enmity": { min: 1, feature: true, icon: "🎯", fx: { atkAdv: true }, note: "Advantage on attack rolls against the creature you chose (within 30 ft) · if it drops to 0 HP you can move the vow to another creature" },
+  "Sacred Weapon": { min: 10, feature: true, icon: "🗡️", fx: { hitCha: true }, note: "Add your Charisma modifier to attack rolls with the weapon · it sheds bright light 20 ft · its damage can be Radiant" },
+  "Peerless Athlete": { min: 60, feature: true, icon: "🏃", fx: {}, note: "Advantage on Strength (Athletics) and Dexterity (Acrobatics) checks · long and high jumps +10 ft" }
+});
 BUFFS["Form of Dread"] = { min: 1, feature: true, icon: "👻", fx: {}, note: "Temp HP 1d10 + Warlock level · immune to Frightened · once per turn when you hit with an attack, the target makes a Wisdom save or is Frightened of you until the end of your next turn",
   onStart: (c, D) => Dice.ask({ kind: "dmg", title: "Form of Dread — Temporary HP", formula: "1d10+" + (D.cls.warlock || 0), onDone: r => { const P = c.play; if (r.total > (+P.temp || 0)) { P.temp = r.total; toast("Temporary HP: " + r.total); } else toast("You keep your " + P.temp + " Temporary HP (higher)"); save(); render(); } }) };
 // resources whose use switches an effect on (spend a dot → banner + numbers)
@@ -95,6 +100,8 @@ function applyBuffsSelf(c, D) {
     if (f.spellDC) { const up = x => { if (x) x.dc += f.spellDC; }; (D.casters || []).forEach(up); (D.featCasters || []).forEach(up); up(D.speciesCast);
       (D.spellAttacks || []).forEach(a => { if (a.mode === "save" && typeof a.dc === "number") a.dc += f.spellDC; }); mark("dc", b.spell); }
     if (f.spellAdv) { D.spellAdv = (D.spellAdv || []).concat(b.spell); mark("spellatk", b.spell); }
+    if (f.atkAdv) D.atkAdv = (D.atkAdv || []).concat(b.spell);
+    if (f.hitCha) { const h = Math.max(1, D.mod.cha); D.attacks.forEach(a => { if (!a.ranged || true) { a.hit += h; a.buffHit = (a.buffHit || []).concat(b.spell); } }); mark("hit", b.spell); }
     if (f.fly) { D.flyNote = b.spell; mark("speed", b.spell); }
   }
 }

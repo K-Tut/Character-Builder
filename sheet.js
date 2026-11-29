@@ -84,8 +84,9 @@ const RES_OPTS = {
   ]
 };
 function resChildren(r, D, feats) {
-  const out = [], seen = new Set(), add = (name, text, src, extra) => { if (seen.has(norm(name)) || norm(name) === norm(r.feature || "")) return; seen.add(norm(name)); out.push({ name, text, src, ...(extra || {}) }); };
+  const out = [], seen = new Set(); let add = (name, text, src, extra) => { if (seen.has(norm(name)) || norm(name) === norm(r.feature || "")) return; seen.add(norm(name)); out.push({ name, text, src, ...(extra || {}) }); };
   (RES_OPTS[r.key] || []).forEach(o => { if (!o.cls || (D.cls[o.cls] || 0) >= o.lvl) add(o.name, o.text, r.name, { cost: o.cost, opt: o }); });
+  if (r.key === "channel") { const _add = add; add = (name, text, src, extra) => _add(name, text, src, { cost: 1, ...(extra || {}) }); }   // every Channel Divinity option uses 1
   for (const [cls, names] of Object.entries(RES_BASE_OPTS[r.key] || {})) if (D.cls[cls] || (S.char.extraFeats || []).some(k => k.startsWith(cls + "|"))) names.forEach(n => {
     const f = feats.find(x => norm(x.name) === norm(n)); if (f || D.cls[cls]) add(n, f?.text || lookup(n, [classSlug(cls)].filter(Boolean), CLASS_OPT_DESC[n] || ""), f?.src || CLASSES[cls].name); });
   feats.forEach(f => { if (f.res && f.res !== r) return;
@@ -126,7 +127,10 @@ function damageRiders(c, D, a) {
   if (W && D.subs.barbarian && /zealot/i.test(D.subs.barbarian.name)) out.push({ name: "Divine Fury", n: 1, s: 6, plus: Math.floor(D.cls.barbarian / 2), type: "radiant", note: "first hit each turn while raging" });
   if (W && (D.cls.cleric || 0) >= 7) out.push({ name: "Divine Strike", n: 1, s: 8, type: "radiant", note: "Blessed Strikes, once per turn" });
   if (W && (c.play.conditions || []).includes("Giant's Might")) { const fl = D.cls.fighter || 0; out.push({ name: "Giant's Might", n: 1, s: fl >= 18 ? 10 : fl >= 10 ? 8 : 6, type: T, note: "once per turn", auto: true }); }
-  if (W && a.heavy && D.feats.some(f => f.name === "Great Weapon Master")) out.push({ name: "Great Weapon Master", flat: D.pb, type: T });
+  if (W && a.heavy && D.feats.some(f => f.name === "Great Weapon Master")) out.push({ name: "Great Weapon Master", flat: D.pb, type: T, note: "Heavy Weapon Mastery — on a hit with the Attack action on your turn", auto: true });
+  const style = n => (c.pools?.fightingStyle || []).includes(n) || D.feats.some(f => f.name === n);
+  if (W && a.thrown && style("Thrown Weapon Fighting")) out.push({ name: "Thrown Weapon Fighting", flat: 2, type: T, note: "when you throw it" });
+  if (W && melee && D.feats.some(f => f.name === "Charger")) out.push({ name: "Charger", n: 1, s: 8, type: T, note: "after moving 10+ ft straight toward the target, once per turn" });
   if (D.subs.warlock && /hexblade/i.test(D.subs.warlock.name)) out.push({ name: "Hexblade's Curse", flat: D.pb, type: T, note: "cursed target" });
   buffRiders(c, D, a, out);
   return out;
@@ -213,7 +217,7 @@ function renderSheet() {
   </div>
   <div class="card"><div class="row"><h3 style="margin:0">Attacks</h3><span class="right row" style="gap:6px"><button class="small ghost" data-act="wpnNew" title="Add a weapon (also goes into your equipment)">＋ Weapon</button><button class="small ghost" data-act="spAtkNew" title="Add an attack from one of your spells">＋ Spell attack</button></span></div>
     ${S.ui.wpnAdd ? `<div class="row small addwpn"><select id="addw2">${WEAPONS.map(w => `<option>${w.name}</option>`).join("")}</select><label>Magic +<select id="addw2m">${[0, 1, 2, 3].map(n => `<option>${n}</option>`).join("")}</select></label><button class="small" data-act="wpnAdd">Add</button><a href="#" data-act="wpnNew">cancel</a></div>` : ""}
-    ${D.attacks.length || D.spellAttacks.length ? `<table class="t"><tr><th>Attack</th><th class="num">Hit / DC</th><th>Damage</th></tr>${D.attacks.map((a, i) => `<tr><td><b>${esc(a.name)}</b><div class="small muted">${esc(a.baseProps)}${a.mastery ? ` <span class="chip acc mastchip" data-act="mastInfo" data-i="${i}" title="What does ${esc(a.mastery)} do?">Mastery: ${esc(a.mastery)} ${(S.ui.mastOpen || {})[i] ? "▾" : "ⓘ"}</span>` : ""}${a.notes ? " · " + esc(a.notes) : ""}</div></td><td class="num big roll${glowIf(a.buffHit)}" style="font-size:17px" ${ATK("w" + i, "hit")}>${sgn(a.hit)}</td><td class="roll${glowIf(D.buffed.dmg)}" ${ATK("w" + i, "dmg")}>${a.parts.map(partText).join(" + ")}${D.buffed.dmg ? ` <span class="buffplus">+ ${esc(D.buffed.dmg.join(", "))}</span>` : ""}</td></tr>
+    ${D.attacks.length || D.spellAttacks.length ? `<table class="t"><tr><th>Attack</th><th class="num">Hit / DC</th><th>Damage</th></tr>${D.attacks.map((a, i) => `<tr><td><b>${esc(a.name)}</b><div class="small muted">${esc(a.baseProps)}${a.mastery ? ` <span class="chip acc mastchip" data-act="mastInfo" data-i="${i}" title="What does ${esc(a.mastery)} do?">Mastery: ${esc(a.mastery)} ${(S.ui.mastOpen || {})[i] ? "▾" : "ⓘ"}</span>` : ""}${a.notes ? " · " + esc(a.notes) : ""}</div></td><td class="num big roll${glowIf(a.buffHit)}" style="font-size:17px" ${ATK("w" + i, "hit")}>${sgn(a.hit)}</td><td class="roll${glowIf(D.buffed.dmg)}" ${ATK("w" + i, "dmg")}>${a.parts.map(partText).join(" + ")}${(a.featDmg || []).length ? ` <span class="small muted">(${esc(a.featDmg.join(", "))})</span>` : ""}${D.buffed.dmg ? ` <span class="buffplus">+ ${esc(D.buffed.dmg.join(", "))}</span>` : ""}</td></tr>
       ${a.mastery && (S.ui.mastOpen || {})[i] ? `<tr class="mastrow"><td colspan="3"><div class="desc small">${masteryText(a, D)}</div></td></tr>` : ""}`).join("")}
       ${D.spellAttacks.map((a, i) => `<tr><td><b>${esc(a.name)}</b> <a href="#" class="small" data-act="spAtkEdit" data-i="${i}" title="Edit">✎</a><div class="small muted">Spell${a.mode === "save" ? " · " + ABILITY_NAMES[a.save] + " save" : ""}${a.note ? " · 📝 " + esc(a.note) : ""}</div></td>
         ${a.mode === "save" ? `<td class="num" style="font-size:15px"><b>DC ${a.dc}</b><div class="small muted">${ABBR[a.save]}</div></td>` : `<td class="num big roll" style="font-size:17px" ${ATK("s" + i, "hit")}>${sgn(a.hit)}</td>`}
@@ -640,7 +644,8 @@ const ACT = {
     const k = resChildren(r, D, D.features).find(x => x.name === el.dataset.n); if (!k?.cost) return;
     const used = +c.play.used[r.key] || 0; if (r.max - used < k.cost) return toast("Not enough " + r.name);
     c.play.used[r.key] = used + k.cost; save(); render();
-    if (k.opt?.roll) Dice.ask(k.opt.roll(D)); else toast(k.name + " — " + k.cost + " " + r.name + " spent"); },
+    if (typeof buffInfo === "function" && buffInfo(k.name)) { featureBuff(c, k.name, "kid:" + k.name); save(); render(); toast(k.name + " — active"); }
+    else if (k.opt?.roll) Dice.ask(k.opt.roll(D)); else toast(k.name + " — " + k.cost + " " + r.name + " spent"); },
   resKid: el => { const D = derive(S.char), r = D.resources.find(x => x.key === el.dataset.k); if (!r) return;
     const k = resChildren(r, D, D.features).find(x => x.name === el.dataset.n); if (!k) return;
     openModal({ type: "info", title: k.name, sub: [k.src, "uses " + r.name].filter(Boolean).join(" · "), html: k.text ? diceLinks(para(k.text), k.name) : '<span class="muted">No description imported.</span>' }); },
