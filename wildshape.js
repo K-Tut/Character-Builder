@@ -24,7 +24,7 @@ function beastSummary(name) {
 POOLS.wildForms = { label: "Wild Shape — known Beast forms", options: () => allBeastNames(),
   filter: (o, D) => beastOk(o, D), group: o => "CR " + crText(getBeast(o)?.cr ?? 0), sort: (a, b) => ((getBeast(a)?.cr ?? 0) - (getBeast(b)?.cr ?? 0)) || a.localeCompare(b),
   hint: o => getBeast(o)?.own ? "★ own" : "",
-  extra: o => `<div class="row" style="margin-top:6px"><button class="small ghost" data-act="beastCopy" data-n="${esc(o)}">⧉ Copy &amp; edit as my own beast</button>${getBeast(o)?.own ? `<button class="small ghost" data-act="beastEdit" data-n="${esc(o)}">✎ Edit</button>` : ""}</div>`,
+  extra: o => { const sh = beastImgShared(o); return `<div class="row" style="margin-top:6px;align-items:center">${sh ? `<img src="${sh}" style="width:40px;height:54px;object-fit:cover;border-radius:6px">` : ""}<button class="small ghost" data-act="beastShared" data-n="${esc(o)}">🖼 ${sh ? "Change" : "Add"} shared picture</button>${sh ? `<a href="#" class="small" data-act="beastSharedDel" data-n="${esc(o)}">remove</a>` : ""}<span class="small muted">used by all your druids</span></div>` + `<div class="row" style="margin-top:6px"><button class="small ghost" data-act="beastCopy" data-n="${esc(o)}">⧉ Copy &amp; edit as my own beast</button>${getBeast(o)?.own ? `<button class="small ghost" data-act="beastEdit" data-n="${esc(o)}">✎ Edit</button>` : ""}</div>`; },
   footer: () => `<div class="row" style="margin-top:8px"><button class="small" data-act="beastNew">＋ New own beast</button><span class="small muted">Or open a beast's details and tap ⧉ to copy and change it.</span></div>` };
 CLASSES.druid.pools = { ...(CLASSES.druid.pools || {}), wildForms: step({ 2: 4, 4: 6, 8: 8 }) };
 
@@ -97,8 +97,12 @@ function readBeastForm() {
   return d;
 }
 const BEAST_ACT = {
-  beastImgSet: el => pickImage(async big => { const n = el.dataset.n; await setBeastImg(n, big); (S.char.aspectImgs ||= {})["beast|" + n] = big; save(); render(); toast("Picture saved for every " + n); }),
-  beastImgDel: el => { const n = el.dataset.n; setBeastImg(n, ""); for (const k of ["beast|" + n]) if (S.char.aspectImgs) delete S.char.aspectImgs[k]; save(); render(); },
+  // this character only (Build → Basics)
+  beastImgSet: el => pickImage(async big => { (S.char.aspectImgs ||= {})["beastOwn|" + el.dataset.n] = big; save(); render(); toast("Picture saved for this character"); }),
+  beastImgDel: el => { if (S.char.aspectImgs) delete S.char.aspectImgs["beastOwn|" + el.dataset.n]; save(); render(); },
+  // shared by all druids (Wild Shape list in Class & Levels)
+  beastShared: el => pickImage(async big => { const n = el.dataset.n; await setBeastImg(n, big); (S.char.aspectImgs ||= {})["beast|" + n] = big; save(); render(); toast("Shared picture saved for every " + n); }),
+  beastSharedDel: el => { const n = el.dataset.n; setBeastImg(n, ""); if (S.char.aspectImgs) delete S.char.aspectImgs["beast|" + n]; save(); render(); },
   beastCopy: (el, e) => { e?.stopPropagation(); beastEditOpen(el.dataset.n, true); },
   beastEdit: (el, e) => { e?.stopPropagation(); beastEditOpen(el.dataset.n, false); },
   beastNew: () => beastEditOpen(null, false),
@@ -124,7 +128,9 @@ const BEAST_ACT = {
 S.beastImgs = S.beastImgs || {};
 async function loadBeastImgs() { try { S.beastImgs = (await DB.get("beastImgs")) || {}; } catch (e) { S.beastImgs = {}; } }
 // "" = picture removed on purpose (so copies inside other characters don't bring it back)
-function beastImg(name, c) { const s = (S.beastImgs || {})[name]; if (s === "") return ""; return s || ((c || S.char)?.aspectImgs || {})["beast|" + name] || ""; }
+function beastImgShared(name, c) { const s = (S.beastImgs || {})[name]; if (s === "") return ""; return s || ((c || S.char)?.aspectImgs || {})["beast|" + name] || ""; }
+// a picture this character uploaded for itself (Build → Basics) wins over the shared one (Wild Shape list)
+function beastImg(name, c) { return ((c || S.char)?.aspectImgs || {})["beastOwn|" + name] || beastImgShared(name, c); }
 async function setBeastImg(name, img) { S.beastImgs ||= {}; S.beastImgs[name] = img || ""; await DB.set("beastImgs", S.beastImgs); }
 // take pictures a character brought along into the shared store, and give the character copies of shared pictures for its forms
 async function syncBeastImgs(c) {

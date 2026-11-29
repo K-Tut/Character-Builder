@@ -717,3 +717,4 @@ body.hasenergy main { padding-left: 46px; }
 .ctcls.ctname { bottom: 21px; font-style: italic; }
 .reskid .kidcost { margin-left: auto; font-size: 12px; color: var(--muted, #999); }
 .reskid .kiduse { padding: 2px 10px; margin-left: auto; }
+.aspimg img.shared { opacity: .55; filter: grayscale(.3); }
