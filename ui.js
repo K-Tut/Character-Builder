@@ -1,4 +1,4 @@
-const APP_VERSION = "2026-11-29m";
+const APP_VERSION = "2026-11-29n";
 "use strict";
 /* ============ UI: state, binding, home, builder ============ */
 
@@ -645,6 +645,7 @@ function spellList(c, D, cur, cs) {
   if (q) list = list.filter(s => norm(s.name).includes(q));
   if ((cur === "other" || S.ui.spAll) && S.ui.spClass) list = list.filter(s => s.classes.includes(S.ui.spClass));
   if ((S.ui.spSchools || []).length) list = list.filter(s => S.ui.spSchools.includes(s.school));
+  if (S.modal?.type === "longRest") list = list.filter(s => s.level > 0);   // cantrips change only on level-up
   const nLegacy = list.filter(s => s.legacy).length;
   if (S.ui.spLegacy === false) list = list.filter(s => !s.legacy);
   // casting time, damage type and range filters (options come from the spells still in the list)

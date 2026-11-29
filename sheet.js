@@ -533,9 +533,22 @@ function aspectPortrait(c, D) {
   for (const r of D.restChoices || []) if (r.pick && m[r.ch.key + "|" + r.pick]) return m[r.ch.key + "|" + r.pick];
   return "";
 }
+// classes that may change their prepared spells after every Long Rest (2024)
+const LR_PREP = ["cleric", "druid", "paladin", "wizard", "artificer"];
+function lrPrepUI(D) {
+  const c = S.char, list = D.casters.filter(cs => LR_PREP.includes(cs.cls)); if (!list.length) return "";
+  const open = S.ui.lrPrep;
+  return `<div class="card" style="margin:10px 0"><h3 style="margin-top:0">Prepare spells</h3><p class="small muted" style="margin:0 0 6px">You can change your prepared spells now.</p>` + list.map(cs => {
+    const mine = c.spells.filter(s => s.cls === cs.cls), nC = mine.filter(s => (spellInfo(s.name)?.level ?? s.level) === 0).length, nP = mine.length - nC;
+    return `<div style="margin:6px 0"><div class="row"><b>${esc(cs.name)}</b><span class="chip ${nP > cs.prepared ? "warn" : nP === cs.prepared ? "acc" : ""}">Prepared ${nP} / ${cs.prepared}</span>
+      <button class="small ${open === cs.cls ? "" : "ghost"}" data-act="lrPrepOpen" data-k="${cs.cls}">📖 ${open === cs.cls ? "Done" : "Change prepared spells"}</button></div>
+      ${open === cs.cls ? `<p class="small" style="margin:6px 0">${mine.filter(s => (spellInfo(s.name)?.level ?? s.level) > 0).map(s => `<span class="chip acc">${esc(s.name)}</span>`).join("") || '<span class="muted">none prepared</span>'}</p>
+        <input id="spq" placeholder="Search spells…" value="${esc(S.ui.spq || "")}" data-act-input="spq" style="width:100%;margin:4px 0">
+        <div id="splist" class="lrprep">${spellList(c, D, cs.cls, cs)}</div>` : ""}</div>`; }).join("") + `</div>`;
+}
 function mLongRest() {
   const D = derive(S.char);
-  return `<h2>Long rest</h2><p>Restores HP, Hit Dice, spell slots and all uses.</p>${restChoiceUI(D, "LR")}${lrFeatUI(D)}
+  return `<h2>Long rest</h2><p>Restores HP, Hit Dice, spell slots and all uses.</p>${restChoiceUI(D, "LR")}${lrPrepUI(D)}${lrFeatUI(D)}
    <div class="foot"><button class="ghost" data-act="modalClose">Cancel</button><button data-act="lrFinish">Finish long rest</button></div>`;
 }
 
@@ -671,6 +684,7 @@ const ACT = {
   spellAddMan: el => { const n = $("#spman").value.trim(); if (!n) return; S.char.spells.push({ name: n, cls: el.dataset.c, level: +$("#spmanl").value }); save(); render(); },
   bfCat: el => { S.ui.bfCat = el.dataset.k; render(); },
   bfDel: el => { const a = S.char.bonusFeats || []; a.splice(+el.dataset.i, 1); S.char.bonusFeats = a.filter(f => f && f.name); save(); render(); },
+  lrPrepOpen: el => { S.ui.lrPrep = S.ui.lrPrep === el.dataset.k ? null : el.dataset.k; S.ui.spTab = el.dataset.k; S.ui.spq = ""; renderModal(); },
   lvlOpen: el => { const o = S.ui.lvOpen ||= {}; o[el.dataset.i] = !o[el.dataset.i]; render(); },
   toggleOpen: (el, e) => { if (e.target.closest("button, input, a")) return; const b = el.closest(".feat, .spell")?.querySelector(".body"); if (b) b.classList.toggle("hidden"); },
   hp: el => {
@@ -701,7 +715,7 @@ const ACT = {
   insp: () => { S.char.play.inspiration = !S.char.play.inspiration; save(); render(); },
   showHidden: () => { S.ui.showHidden = !S.ui.showHidden; render(); },
   longRest: () => {
-    { const D = derive(S.char); if (restChoiceList(D, "LR").length || lrFeats(D).length) return openModal({ type: "longRest" }); }
+    { const D = derive(S.char); S.ui.lrPrep = null; if (restChoiceList(D, "LR").length || lrFeats(D).length || D.casters.some(cs => LR_PREP.includes(cs.cls))) return openModal({ type: "longRest" }); }
     if (!confirm("Take a long rest? Restores HP, hit dice, spell slots and all uses.")) return;
     ACT.lrFinish();
   },
