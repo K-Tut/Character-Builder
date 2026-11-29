@@ -31,6 +31,31 @@ CLASSES.druid.pools = { ...(CLASSES.druid.pools || {}), wildForms: step({ 2: 4, 
 // play sheet: the buff that holds the form
 BUFFS["Wild Shape"] = { min: 120, feature: true, icon: "🐾", fx: { wildShape: true }, label: "up to half your Druid level in hours",
   noteFn: b => { const B = getBeast(b.mode, S.char); if (!B) return ""; return `You are a ${b.mode}: AC, Speed (${beastSpeed(B)}), Str/Dex/Con and attacks from its stat block — you keep your HP, Int/Wis/Cha and proficiencies.` + (B.traits.length ? " Traits: " + B.traits.map(t => t[0]).join(", ") + "." : "") + (B.senses.darkvision ? " Darkvision " + B.senses.darkvision.replace(/\.$/, "") + "." : ""); } };
+// a beast attack → an attack row: damage that always applies goes into the damage; conditional extra damage
+// ("If … moved 20+ feet straight …, the target takes an extra 3 (1d6)") becomes an optional rider with its condition as note
+function beastAttack(a, D) {
+  const d = a.d || "", dm = a.dmg || [["1", ""]], parts = [{ f: dm[0][0], type: dm[0][1] }], riders = [];
+  const reach = (d.match(/^(Melee|Ranged)(?: or Ranged)? Attack Roll:[^,]*,\s*([^.]*?)\.\s*Hit/i) || [])[2] || "";
+  const sentences = d.replace(/^.*?Hit:\s*/, "").split(/(?<=\.)\s+/);
+  dm.slice(1).forEach(([f, t]) => {
+    const dice = f.replace(/\s/g, ""), s = sentences.find(x => x.replace(/\s/g, "").includes("(" + dice + ")")) || "";
+    if (/^If |extra/i.test(s) && !/\bor \d+ \(/i.test(s)) riders.push({ name: "Extra damage", n: +(dice.match(/^(\d+)d/) || [, 1])[1], s: +(dice.match(/d(\d+)/) || [, 6])[1], type: t, note: s.replace(/,?\s*the target takes an extra.*$/i, "").replace(/^If /i, "if ") });
+    else if (/\bor \d+ \(/i.test(s)) { /* alternative damage ("… or 6 (1d8 + 2) … if Bloodied") → note only */ }
+    else parts.push({ f: dice, type: t });
+  });
+  const rest = sentences.filter(x => !/^\d+ \(/.test(x) && !riders.some(r => x.startsWith(r.note.replace(/^if /, "If ")))).join(" ").replace(/^\d+ \([^)]*\) \w+ damage[^.]*\.\s*/, "");
+  const alt = sentences.find(x => /\bor \d+ \(/i.test(x));
+  return { kind: "weapon", name: a.n, hit: a.hit, parts, dtype: dm[0][1], ranged: !!a.ranged, heavy: false, featDmg: [], baseProps: [reach, alt ? "or " + alt.replace(/^.*?\bor /, "") : ""].filter(Boolean).join(" · "),
+    props: "", notes: rest && !alt ? rest.slice(0, 200) : "", mastery: "", ab: "str", abMod: D.mod.str, wild: true, wildRiders: riders };
+}
+// Traits card while shape-shifted: the beast's traits, Multiattack and other actions
+function wildTraitsCard(D) {
+  const W = D.wildShape; if (!W) return "";
+  const B = W.B, multi = B.actions.find(a => /^multiattack/i.test(a.n)), other = B.actions.filter(a => a.hit == null && !/^multiattack/i.test(a.n));
+  const items = [...(multi ? [["Multiattack", multi.d]] : []), ...B.traits, ...other.map(a => [a.n, a.d])];
+  if (!items.length) return "";
+  return `<div class="card"><h3>Traits <span class="small muted" style="text-transform:none;font-weight:400">(${esc(W.name)})</span></h3>${items.map(([n, t]) => `<div class="feat"><div class="h" style="cursor:default"><b>${esc(n)}</b></div><div class="body"><div class="desc small">${diceLinks(para(t), n)}</div></div></div>`).join("")}</div>`;
+}
 function applyWildShape(c, D, b, mark) {
   const B = getBeast(b.mode, c); if (!B) return;
   D.wildShape = { name: b.mode, B };
@@ -46,8 +71,7 @@ function applyWildShape(c, D, b, mark) {
   D.init += D.mod.dex - oldDex;
   if (D.passive) D.passive.perception = 10 + D.skill.Perception.v;
   // attacks: the beast's
-  D.attacks = B.actions.filter(a => a.hit != null).map(a => ({ kind: "weapon", name: a.n, hit: a.hit, parts: (a.dmg || [["1", ""]]).map(([f, t]) => ({ f, type: t })), dtype: a.dmg?.[0]?.[1] || "",
-    ranged: !!a.ranged, heavy: false, featDmg: [], baseProps: "Beast attack", props: "", notes: a.d.replace(/^.*?Hit:\s*/, "Hit: ").slice(0, 160), mastery: "", ab: "str", abMod: D.mod.str, wild: true }));
+  D.attacks = B.actions.filter(a => a.hit != null).map(a => beastAttack(a, D));
   mark("hit", "Wild Shape");
 }
 
