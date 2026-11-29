@@ -1,4 +1,4 @@
-const APP_VERSION = "2026-11-29j";
+const APP_VERSION = "2026-11-29k";
 "use strict";
 /* ============ UI: state, binding, home, builder ============ */
 
@@ -645,6 +645,8 @@ function spellList(c, D, cur, cs) {
   if (q) list = list.filter(s => norm(s.name).includes(q));
   if ((cur === "other" || S.ui.spAll) && S.ui.spClass) list = list.filter(s => s.classes.includes(S.ui.spClass));
   if ((S.ui.spSchools || []).length) list = list.filter(s => S.ui.spSchools.includes(s.school));
+  const nLegacy = list.filter(s => s.legacy).length;
+  if (S.ui.spLegacy === false) list = list.filter(s => !s.legacy);
   // casting time, damage type and range filters (options come from the spells still in the list)
   const dts = [...new Set(list.flatMap(s => spellDmgTypes(s)))].sort((a, b) => a === "healing" ? 1 : b === "healing" ? -1 : a.localeCompare(b));
   const rgs = [...new Set(list.map(s => rangeKey(s.range)).filter(Boolean))].sort((a, b) => rangeOrder(a) - rangeOrder(b) || a.localeCompare(b));
@@ -653,7 +655,8 @@ function spellList(c, D, cur, cs) {
   const filt = `<div class="spfilter2"><select data-act="bspTime" class="${FT ? "on" : ""}">${TIMES.map(([k, l]) => `<option value="${k}" ${FT === k ? "selected" : ""}>${l}</option>`).join("")}</select>
     <select data-act="bspDmg" class="${FD ? "on" : ""}"><option value="">Any damage type</option>${dts.map(t => `<option value="${t}" ${FD === t ? "selected" : ""}>${t === "healing" ? "♥ Healing" : cap(t)}</option>`).join("")}</select>
     <select data-act="bspRange" class="${FR ? "on" : ""}"><option value="">Any range</option>${rgs.map(r => `<option ${FR === r ? "selected" : ""}>${esc(r)}</option>`).join("")}</select>
-    ${FT || FD || FR ? `<button class="small ghost" data-act="bspClear">✕ Clear</button>` : ""}</div>`;
+    ${FT || FD || FR ? `<button class="small ghost" data-act="bspClear">✕ Clear</button>` : ""}</div>
+    <label class="small" style="display:block;margin:4px 0 6px"><input type="checkbox" data-act="spLegacy" ${S.ui.spLegacy === false ? "" : "checked"}> Show older spells that weren't reprinted in 2024 (Xanathar's, Tasha's …)${nLegacy || S.ui.spLegacy === false ? "" : ' <span class="muted">— none in your rules text yet: re-import the wiki on the laptop</span>'}</label>`;
   if (FT) list = list.filter(s => FT === "rit" ? s.ritual : FT === "conc" ? s.conc : actKind("", s.time) === FT);
   if (FD) list = list.filter(s => spellDmgTypes(s).includes(FD));
   if (FR) list = list.filter(s => rangeKey(s.range) === FR);

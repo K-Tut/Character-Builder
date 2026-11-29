@@ -191,10 +191,10 @@ function mCast() {
   }
   const first = opts.find(o => o[2]);
   return `<h2>✨ Cast ${esc(M.spell)}</h2><p class="small muted">${esc(B.note || "")} · lasts ${esc(buffDur(B))}${B.conc ? " · Concentration" : ""}</p>
-    <p style="margin:10px 0 4px"><b>On whom?</b></p><div class="row">
+    ${B.summon ? `<div>` : `<p style="margin:10px 0 4px"><b>On whom?</b></p>`}<div class="row" ${B.summon ? 'style="display:none"' : ""}>
       ${B.compOnly ? "" : `<label class="eqopt ${M.target === "self" ? "on" : ""}"><input type="radio" name="ct" data-act="castTarget" value="self" ${M.target === "self" ? "checked" : ""}> ${esc(c.name)} (yourself)</label>`}
       ${comps.map(x => `<label class="eqopt ${M.target === x.key ? "on" : ""}"><input type="radio" name="ct" data-act="castTarget" value="${esc(x.key)}" ${M.target === x.key ? "checked" : ""}> ${esc(x.name)}</label>`).join("")}</div>
-    ${B.modes ? `<p style="margin:10px 0 4px"><b>Option</b></p><select id="cast_mode">${Object.keys(B.modes).map(m => `<option ${m === M.mode ? "selected" : ""}>${esc(m)}</option>`).join("")}</select>${Object.values(B.modes).some(x => x.note) ? `<div class="small muted" style="margin-top:4px">${Object.entries(B.modes).map(([k, x]) => x.note ? esc(x.note) : "").filter(Boolean).join("<br>")}</div>` : ""}` : ""}
+    ${B.summon ? "</div>" : ""}${B.modes ? `<p style="margin:10px 0 4px"><b>${B.summon ? "Which kind of " + esc(SUMMONS[M.spell]?.label || "creature") + "?" : "Option"}</b></p><select id="cast_mode">${Object.keys(B.modes).map(m => `<option ${m === M.mode ? "selected" : ""}>${esc(m)}</option>`).join("")}</select>${Object.values(B.modes).some(x => x.note) ? `<div class="small muted" style="margin-top:4px">${Object.entries(B.modes).map(([k, x]) => x.note ? esc(x.note) : "").filter(Boolean).join("<br>")}</div>` : ""}` : ""}
     ${opts.length ? `<p style="margin:10px 0 4px"><b>Spell slot</b></p><select id="cast_slot">${opts.map(o => `<option value="${o[0]}" ${o[2] ? "" : "disabled"} ${o === first ? "selected" : ""}>${esc(o[1])}</option>`).join("")}</select>` : ""}
     ${B.conc && (P.buffs || []).some(b => buffInfo(b.spell)?.conc) ? `<p class="small warn" style="margin-top:8px">You are already concentrating on ${esc((P.buffs || []).filter(b => buffInfo(b.spell)?.conc).map(b => b.spell).join(", "))} — casting this ends it.</p>` : ""}
     <div class="foot"><button class="ghost" data-act="modalClose">Cancel</button><button data-act="castGo">✨ Cast</button></div>`;
@@ -215,13 +215,14 @@ const BUFF_ACT = {
     P.buffs = P.buffs.filter(b => !(b.spell === M.spell && b.target === M.target));
     const fx = { ...(B.fx || {}), ...(B.modes?.[mode]?.fx || {}) };
     const bestAtk = Math.max(...(D.casters || []).map(x => x.atk), ...(D.featCasters || []).map(x => x.atk), 0) || (D.pb + 3);
-    if (B.min > 0 || B.label !== "instant") P.buffs.push({ id: Date.now().toString(36), spell: M.spell, target: M.target, mode, lvl, at: Date.now(), atk: bestAtk });
+    const bestDc = Math.max(...(D.casters || []).map(x => x.dc), ...(D.featCasters || []).map(x => x.dc), 0) || (8 + D.pb + 3);
+    if (B.min > 0 || B.label !== "instant") P.buffs.push({ id: Date.now().toString(36), spell: M.spell, target: M.target, mode, lvl, at: Date.now(), atk: bestAtk, dc: bestDc });
     // one-off effects on hit points
     const st = M.target === "self" ? null : companionList(c, D).find(x => x.key === M.target)?.st;
     if (fx.hpMax) { const n = fx.hpMax(lvl); if (st) { if (st.hp !== undefined) st.hp += n; } else if (P.hp !== null && P.hp !== undefined) P.hp += n; }
     if (fx.temp) { const n = fx.temp(lvl); if (st) st.temp = Math.max(+st.temp || 0, n); else P.temp = Math.max(+P.temp || 0, n); }
     if (fx.cond) { const arr = st ? (st.cond ||= []) : P.conditions; if (!arr.includes(fx.cond)) arr.push(fx.cond); }
-    closeModal(); save(); render(); toast(`${M.spell} cast on ${M.target === "self" ? "yourself" : companionList(c, D).find(x => x.key === M.target)?.name || "companion"}`);
+    closeModal(); save(); render(); toast(B.summon ? `${M.spell}: your ${SUMMONS[M.spell]?.short || "creature"} (${mode}) appears — tap its bubble on your portrait` : `${M.spell} cast on ${M.target === "self" ? "yourself" : companionList(c, D).find(x => x.key === M.target)?.name || "companion"}`);
   },
   buffEnd: el => { const c = S.char, P = c.play, b = (P.buffs || []).find(x => x.id === el.dataset.id); if (!b) return;
     P.buffs = P.buffs.filter(x => x !== b); const B = buffInfo(b.spell), fx = buffFx(b); if (b.res && P.active) delete P.active[b.res];

@@ -101,7 +101,7 @@ function hasAnySpell(c, D, n) { const k = norm(n); return (c.spells || []).some(
 
 // every companion this character has: built-in ones it qualifies for, plus own ones
 function companionList(c, D) {
-  const out = [];
+  const out = typeof summonCompanions === "function" ? summonCompanions(c) : [];
   for (const [k, T] of Object.entries(COMP_TEMPLATES)) if (T.has(c, D)) {
     const st = (c.comps ||= {})[k] ||= {};
     const forms = typeof T.forms === "function" ? T.forms(c, D) : T.forms;

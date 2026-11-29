@@ -102,6 +102,7 @@ function stripOptions(txt, kids) {
 }
 function castButtons(name, l, c, D) {
   const BI = buffInfo(name); if (!BI) return "";
+  if (BI.summon) { l = isNaN(+l) ? ((c.spells || []).find(x => x.name === name)?.level ?? 1) : +l; return `<div class="row" style="margin-bottom:8px"><button class="small" data-act="castOpen" data-n="${esc(name)}" data-l="${+l || 0}" data-t="self">✨ Cast — summon</button></div>`; }
   const comps = companionList(c, D).filter(x => !BI.compOnly || BI.compOnly.includes(x.key));
   if (BI.compOnly && !comps.length) return `<div class="small muted" style="margin-bottom:8px">Needs a familiar (Find Familiar) to cast this on.</div>`; l = isNaN(+l) ? ((c.spells || []).find(x => x.name === name)?.level ?? 1) : +l;
   return `<div class="row" style="margin-bottom:8px">${BI.compOnly ? "" : `<button class="small" data-act="castOpen" data-n="${esc(name)}" data-l="${+l || 0}" data-t="self">✨ Cast on yourself</button>`}${comps.length ? `<button class="small ghost" data-act="castOpen" data-n="${esc(name)}" data-l="${+l || 0}" data-t="${esc(comps[0].key)}">✨ Cast on ${esc(comps.length > 1 ? "a companion" : comps[0].name)}</button>` : ""}</div>`;
@@ -816,6 +817,7 @@ const CHG = {
   fxToggle: el => { FX.set(el.checked); if (el.checked) FX.play(["fire", "lightning"], 0); },
   spDmg: el => { S.ui.spd = el.value; },
   bspTime: el => { S.ui.bspf = el.value; },
+  spLegacy: el => { S.ui.spLegacy = el.checked; },
   bspDmg: el => { S.ui.bspd = el.value; },
   bspRange: el => { S.ui.bspr = el.value; },
   spRange: el => { S.ui.spr = el.value; },
