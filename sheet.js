@@ -332,7 +332,7 @@ function renderModalInner() {
   if (!S.modal) { bg.classList.add("hidden"); return; }
   bg.classList.remove("hidden");
   const st = box.scrollTop;
-  box.innerHTML = { levelup: mLevelUp, feature: mFeature, shortRest: mShortRest, longRest: mLongRest, shop: () => mShop(), info: mInfo, image: mImage, crop: mCrop, spellAtk: mSpellAtk, dmloot: mDmLoot, party: mParty, join: mJoin, group: mGroup, spellEdit: mSpellEdit, compEdit: mCompEdit, cast: mCast }[S.modal.type]();
+  box.innerHTML = { levelup: mLevelUp, feature: mFeature, shortRest: mShortRest, longRest: mLongRest, shop: () => mShop(), info: mInfo, image: mImage, crop: mCrop, spellAtk: mSpellAtk, dmloot: mDmLoot, party: mParty, join: mJoin, group: mGroup, spellEdit: mSpellEdit, compEdit: mCompEdit, cast: mCast, beastEdit: mBeastEdit }[S.modal.type]();
   box.scrollTop = st;
 }
 
@@ -623,7 +623,7 @@ const ACT = {
   toggleOldSubs: (el, e) => { e.preventDefault(); S.ui.oldSubs = !S.ui.oldSubs; renderModal(); },
   useForm: el => { const c = S.char, r = derive(c).resources.find(x => x.key === el.dataset.k); if (!r) return; const used = c.play.used[r.key] || 0;
     if (used >= r.max) return toast("No uses left — finish a Long Rest"); c.play.used[r.key] = used + 1; (c.play.active ||= {})[r.key] = el.dataset.f;
-    if (r.key === "wildshape" && typeof BEASTS !== "undefined" && BEASTS[el.dataset.f]) { const D = derive(c), l = D.cls.druid || 0, t = isMoon(D) ? 3 * l : l;
+    if (r.key === "wildshape" && typeof getBeast === "function" && getBeast(el.dataset.f, c)) { const D = derive(c), l = D.cls.druid || 0, t = isMoon(D) ? 3 * l : l;
       featureBuff(c, "Wild Shape", r.key, el.dataset.f); if (t > (+c.play.temp || 0)) c.play.temp = t; save(); render(); toast(`You are a ${el.dataset.f} — ${t} Temporary HP`); return; }
     if (typeof featureBuff === "function" && buffInfo(el.dataset.f)) featureBuff(c, el.dataset.f, r.key); save(); render(); toast(el.dataset.f + " — active for 1 minute"); },
   endForm: el => { const c = S.char; if (c.play.active) delete c.play.active[el.dataset.k]; c.play.buffs = (c.play.buffs || []).filter(b => b.res !== el.dataset.k); save(); render(); },
@@ -807,7 +807,7 @@ const ACT = {
   }
 };
 // change-type actions (inputs/selects/checkboxes)
-Object.assign(ACT, SPELL_ACT, COMP_ACT, BUFF_ACT, BUILD_ACT, FS_ACT, GIT_ACT, FT_ACT, GEN_ACT);
+Object.assign(ACT, SPELL_ACT, COMP_ACT, BUFF_ACT, BUILD_ACT, FS_ACT, GIT_ACT, FT_ACT, GEN_ACT, BEAST_ACT);
 const CHG = {
   spMode: el => { S.char.spellPoints = el.value === "points"; },
   xfToggle: el => { const k = el.dataset.k, a = S.char.extraFeats ||= []; if (el.checked) { if (!a.includes(k)) a.push(k); } else S.char.extraFeats = a.filter(x => x !== k); },

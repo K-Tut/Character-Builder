@@ -1,4 +1,4 @@
-const APP_VERSION = "2026-11-29d";
+const APP_VERSION = "2026-11-29e";
 "use strict";
 /* ============ UI: state, binding, home, builder ============ */
 
@@ -254,8 +254,12 @@ function aspectImgEditor(c, D) {
   const tr = bf.length ? `<h3 style="margin-top:14px">Pictures for transformations <span class="small muted" style="text-transform:none;font-weight:400">(optional)</span></h3>
     <p class="small muted">Shown on the play sheet while the transformation is active (e.g. Form of Dread, Celestial Revelation).</p>
     <div class="aspimgs">${bf.map(n => slot("buff|" + n, n, buffsOn(c, "self").some(b => b.spell === n))).join("")}</div>` : "";
-  if (!list.length) return tr;
-  return tr + `<h3 style="margin-top:14px">Pictures for each aspect <span class="small muted" style="text-transform:none;font-weight:400">(optional)</span></h3>
+  const forms = (c.pools?.wildForms || []).slice(0, D.pools?.wildForms?.max || 0);
+  const ws = forms.length ? `<h3 style="margin-top:14px">Pictures for your Wild Shape forms <span class="small muted" style="text-transform:none;font-weight:400">(optional)</span></h3>
+    <p class="small muted">Shown on the play sheet while you are in that form.</p>
+    <div class="aspimgs">${forms.map(n => slot("beast|" + n, n, buffsOn(c, "self").some(b => b.spell === "Wild Shape" && b.mode === n))).join("")}</div>` : "";
+  if (!list.length) return tr + ws;
+  return tr + ws + `<h3 style="margin-top:14px">Pictures for each aspect <span class="small muted" style="text-transform:none;font-weight:400">(optional)</span></h3>
     <p class="small muted">The play sheet shows the picture of the aspect you chose on your last rest; without one it shows your normal portrait.</p>` + list.map(r => `<p style="margin:8px 0 4px"><b>${esc(r.ch.label)}</b> <span class="small muted">${esc(r.sub.name)}</span></p>
     <div class="aspimgs">${r.ch.options.map(o => { const k = r.ch.key + "|" + o, img = m[k];
       return `<div class="aspimg ${o === r.pick ? "on" : ""}">${img ? `<img src="${img}" data-act="aspImg" data-k="${esc(k)}" title="Change picture">` : `<button class="ghost aspadd" data-act="aspImg" data-k="${esc(k)}">＋ 🖼</button>`}
@@ -456,11 +460,11 @@ function poolPicker(pk, D, c, oldMax) {
     return `<div class="optrow ${cur.includes(o) ? "on" : ""} ${lock && !cur.includes(o) ? "locked" : ""}">
       <div class="row" style="gap:6px;flex-wrap:nowrap"><label style="flex:1"><input type="checkbox" data-act="pool" data-k="${esc(pk)}" data-v="${esc(o)}" ${cur.includes(o) ? "checked" : ""} ${dis(o, lock) ? "disabled" : ""}> <b>${esc(o)}</b>${hint ? ` <span class="small muted">${esc(hint)}</span>` : ""}</label>
       <a href="#" class="opttog" data-act="optToggle" data-k="${esc(k)}">${open ? "▾ hide" : "▸ details"}</a></div>
-      ${open ? `<div class="desc optdesc">${para(optionText(pk, o)) || '<span class="muted">No description found in the imported rules text.</span>'}</div>` : ""}
+      ${open ? `<div class="desc optdesc">${para(optionText(pk, o)) || '<span class="muted">No description found in the imported rules text.</span>'}${POOLS[pk]?.extra ? POOLS[pk].extra(o) : ""}</div>` : ""}
       ${cur.includes(o) ? optChoiceUI(pk, o, c, D) : ""}</div>`; };
   const pre = POOLS[pk]?.prereq;
   let body;
-  if (POOLS[pk]?.group) { let last = ""; body = opts.map(o => { const g = POOLS[pk].group(o); const head = g !== last ? `<div class="pgrp">${esc(g)}</div>` : ""; last = g; return head + row(o); }).join(""); }
+  if (POOLS[pk]?.group) { let last = ""; body = opts.map(o => { const g = POOLS[pk].group(o); const head = g !== last ? `<div class="pgrp">${esc(g)}</div>` : ""; last = g; return head + row(o, false, POOLS[pk].hint ? POOLS[pk].hint(o) : ""); }).join(""); }
   else if (!pre) body = opts.map(o => row(o)).join("");
   else {
     const lvl = D.cls[POOLS[pk].prereqCls || "warlock"] || 0, word = POOLS[pk].prereqWord || "Warlock", groups = {};
@@ -468,7 +472,7 @@ function poolPicker(pk, D, c, oldMax) {
     body = Object.keys(groups).sort((a, b) => a - b).map(l => `<div class="pgrp">${+l === 1 ? "No level prerequisite" : word + " level " + l + "+"}${lvl < +l ? ` <span class="muted" style="text-transform:none;font-weight:600">— unlocks at level ${l}</span>` : ""}</div>`
       + groups[l].map(o => row(o, lvl < +l, (pre[o] || [])[1] ? "needs " + pre[o][1] : "")).join("")).join("");
   }
-  return `<div style="margin:10px 0">${head}<div class="optlist">${body}</div></div>`;
+  return `<div style="margin:10px 0">${head}<div class="optlist">${body}</div>${POOLS[pk]?.footer ? POOLS[pk].footer() : ""}</div>`;
 }
 
 function bBackground(c, D) {
