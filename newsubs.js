@@ -438,6 +438,8 @@ FEATS["Purple Dragon Rook"] = { ...(FEATS["Purple Dragon Rook"] || {}), cat: "or
 FEATS["Familiar Friend"] = { ...(FEATS["Familiar Friend"] || {}), cat: "origin",
   picks: [{ key: "abil", label: "Spellcasting ability for Find Familiar", opts: ["int", "wis", "cha"] }],
   res: { name: "Helpful Friend", reset: "LR", n: (l, c) => c.pb, note: "Advantage on a check with a proficient skill while your familiar is within 5 ft" } };
+FEATS["Elemental Familiar"] = { ...(FEATS["Elemental Familiar"] || {}), cat: "general", abil: ["str", "dex", "con", "int", "wis", "cha"],
+  picks: [{ key: "elem", label: "Elemental Energy (your familiar's damage type)", opts: ["Acid", "Cold", "Fire", "Lightning", "Thunder"], lr: true }] };
 FEATS["Zhentarim Tactics"] = { ...(FEATS["Zhentarim Tactics"] || {}), cat: "general", src: "Heroes of Faerûn", abil: ["dex", "cha"],
   picks: [{ key: "merc", label: "Versatile Merc (Expertise until your next Long Rest)", opts: "profSkills", grant: "exp", lr: true }] };
 

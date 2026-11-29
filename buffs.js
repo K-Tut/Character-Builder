@@ -57,6 +57,10 @@ Object.assign(BUFFS, {
   "Sacred Weapon": { min: 10, feature: true, icon: "🗡️", fx: { hitCha: true }, note: "Add your Charisma modifier to attack rolls with the weapon · it sheds bright light 20 ft · its damage can be Radiant" },
   "Peerless Athlete": { min: 60, feature: true, icon: "🏃", fx: {}, note: "Advantage on Strength (Athletics) and Dexterity (Acrobatics) checks · long and high jumps +10 ft" }
 });
+// Battle Familiar (Arcana Unleashed, level 2): cast on your Find Familiar familiar → it fights with the battle familiar stat block
+BUFFS["Battle Familiar"] = { min: 60, compOnly: ["familiar"], fx: { battleFam: true },
+  note: "Your familiar uses the battle familiar stat block (keeps its HP, creature type and familiar features) and can attack. It gains Temporary HP; the spell ends early when they are gone.",
+  modes: { Brute: { fx: { temp: L => 30 + 5 * (L - 2) }, note: "Brute: AC +2, 30 + 5/level above 2 Temp HP" }, Flyer: { fx: { temp: L => 20 + 5 * (L - 2) }, note: "Flyer: fly 30 ft (hover), swim 30 ft, Flyby" }, Stalker: { fx: { temp: L => 20 + 5 * (L - 2) }, note: "Stalker: Prowl (move half Speed without Opportunity Attacks, then Hide)" } } };
 BUFFS["Form of Dread"] = { min: 1, feature: true, icon: "👻", fx: {}, note: "Temp HP 1d10 + Warlock level · immune to Frightened · once per turn when you hit with an attack, the target makes a Wisdom save or is Frightened of you until the end of your next turn",
   onStart: (c, D) => Dice.ask({ kind: "dmg", title: "Form of Dread — Temporary HP", formula: "1d10+" + (D.cls.warlock || 0), onDone: r => { const P = c.play; if (r.total > (+P.temp || 0)) { P.temp = r.total; toast("Temporary HP: " + r.total); } else toast("You keep your " + P.temp + " Temporary HP (higher)"); save(); render(); } }) };
 // resources whose use switches an effect on (spend a dot → banner + numbers)
@@ -112,6 +116,20 @@ function applyBuffsComp(c, key, s) {
   const out = { ...s, buffed: {} }, mark = (k, n) => (out.buffed[k] ||= []).push(n);
   for (const b of buffsOn(c, key)) {
     const f = buffFx(b), L = b.lvl || 1;
+    if (f.battleFam) {   // the battle familiar stat block (HP stays the familiar's own)
+      const m = b.mode || "Brute", half = Math.floor(L / 2);
+      out.ac = 11 + L + (m === "Brute" ? 2 : 0); mark("ac", b.spell);
+      out.speed = "40 ft" + (m === "Flyer" ? ", fly 30 ft (hover), swim 30 ft" : ""); mark("speed", b.spell);
+      out.ab = abl([16, 16, 12, 8, 13, 10]); out.saves = Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map(a => [a, Math.floor(((out.ab[a] || 10) - 10) / 2) + half]));
+      out.type = (s.type || "").split(" ")[0] + " " + (s.type || "").split(" ").slice(1).join(" ") + " · Battle Familiar (" + m + ")";
+      out.extra = [s.extra, "Immune to Charmed and Frightened"].filter(Boolean).join("; ");
+      out.traits = [["Battle Familiar (" + m + ")", "Its stats are the battle familiar's while the spell lasts (1 hour); it keeps its HP, creature type and familiar features. The spell ends early when its Temporary HP are gone."],
+        ["Talented", `Add ${half} (half the spell's level) to its ability checks and saving throws.`]].concat(m === "Flyer" ? [["Flyby", "It doesn't provoke Opportunity Attacks when it flies out of an enemy's reach."]] : [], (s.traits || []).filter(t => /Telepathic|Touch Spells/.test(t[0])));
+      out.actions = [{ name: "Rend", hit: b.atk ?? 5, parts: [{ f: "1d8+" + (3 + L), type: "force" }], note: `melee spell attack, reach 5 ft · Multiattack: ${Math.max(1, half)} Rend${half > 1 ? "s" : ""}` + (m === "Stalker" ? " (one can be Prowl)" : "") }]
+        .concat((s.actions || []).filter(a => a.save));   // keeps Energy Pulse (Elemental Familiar)
+      if (m === "Stalker") out.traits.push(["Prowl", "It moves up to half its Speed without provoking Opportunity Attacks, then can take the Hide action."]);
+      mark("hit", b.spell); continue;
+    }
     if (f.mageArmor) { const v = 13 + Math.floor(((+s.ab?.dex || 10) - 10) / 2); if (v > out.ac) { out.ac = v; mark("ac", b.spell); } }
     if (f.ac) { out.ac = (+out.ac || 10) + f.ac; mark("ac", b.spell); }
     if (f.acMin && out.ac < f.acMin) { out.ac = f.acMin; mark("ac", b.spell); }
@@ -162,7 +180,7 @@ const glowIf = (arr) => arr && arr.length ? ` buffed" title="${esc(arr.join(", "
 // ---------- casting ----------
 function mCast() {
   const M = S.modal, c = S.char, D = derive(c), B = buffInfo(M.spell), si = spellInfo(M.spell), base = si?.level ?? M.level ?? 1, P = c.play;
-  const comps = typeof companionList === "function" ? companionList(c, D) : [];
+  const comps = (typeof companionList === "function" ? companionList(c, D) : []).filter(x => !B.compOnly || B.compOnly.includes(x.key));
   const opts = [];
   if (base > 0) {
     const fr = D.freeCast?.[norm(M.spell)], res = fr && D.allResources?.find(r => r.key === fr); if (res) { const left = res.max - (P.used[fr] || 0); opts.push([`res:${fr}`, `free cast (${left} left)`, left > 0]); }
@@ -174,9 +192,9 @@ function mCast() {
   const first = opts.find(o => o[2]);
   return `<h2>✨ Cast ${esc(M.spell)}</h2><p class="small muted">${esc(B.note || "")} · lasts ${esc(buffDur(B))}${B.conc ? " · Concentration" : ""}</p>
     <p style="margin:10px 0 4px"><b>On whom?</b></p><div class="row">
-      <label class="eqopt ${M.target === "self" ? "on" : ""}"><input type="radio" name="ct" data-act="castTarget" value="self" ${M.target === "self" ? "checked" : ""}> ${esc(c.name)} (yourself)</label>
+      ${B.compOnly ? "" : `<label class="eqopt ${M.target === "self" ? "on" : ""}"><input type="radio" name="ct" data-act="castTarget" value="self" ${M.target === "self" ? "checked" : ""}> ${esc(c.name)} (yourself)</label>`}
       ${comps.map(x => `<label class="eqopt ${M.target === x.key ? "on" : ""}"><input type="radio" name="ct" data-act="castTarget" value="${esc(x.key)}" ${M.target === x.key ? "checked" : ""}> ${esc(x.name)}</label>`).join("")}</div>
-    ${B.modes ? `<p style="margin:10px 0 4px"><b>Option</b></p><select id="cast_mode">${Object.keys(B.modes).map(m => `<option ${m === M.mode ? "selected" : ""}>${esc(m)}</option>`).join("")}</select>` : ""}
+    ${B.modes ? `<p style="margin:10px 0 4px"><b>Option</b></p><select id="cast_mode">${Object.keys(B.modes).map(m => `<option ${m === M.mode ? "selected" : ""}>${esc(m)}</option>`).join("")}</select>${Object.values(B.modes).some(x => x.note) ? `<div class="small muted" style="margin-top:4px">${Object.entries(B.modes).map(([k, x]) => x.note ? esc(x.note) : "").filter(Boolean).join("<br>")}</div>` : ""}` : ""}
     ${opts.length ? `<p style="margin:10px 0 4px"><b>Spell slot</b></p><select id="cast_slot">${opts.map(o => `<option value="${o[0]}" ${o[2] ? "" : "disabled"} ${o === first ? "selected" : ""}>${esc(o[1])}</option>`).join("")}</select>` : ""}
     ${B.conc && (P.buffs || []).some(b => buffInfo(b.spell)?.conc) ? `<p class="small warn" style="margin-top:8px">You are already concentrating on ${esc((P.buffs || []).filter(b => buffInfo(b.spell)?.conc).map(b => b.spell).join(", "))} — casting this ends it.</p>` : ""}
     <div class="foot"><button class="ghost" data-act="modalClose">Cancel</button><button data-act="castGo">✨ Cast</button></div>`;
@@ -196,7 +214,8 @@ const BUFF_ACT = {
       if (!P.conditions.includes("Concentrating")) P.conditions.push("Concentrating"); }
     P.buffs = P.buffs.filter(b => !(b.spell === M.spell && b.target === M.target));
     const fx = { ...(B.fx || {}), ...(B.modes?.[mode]?.fx || {}) };
-    if (B.min > 0 || B.label !== "instant") P.buffs.push({ id: Date.now().toString(36), spell: M.spell, target: M.target, mode, lvl, at: Date.now() });
+    const bestAtk = Math.max(...(D.casters || []).map(x => x.atk), ...(D.featCasters || []).map(x => x.atk), 0) || (D.pb + 3);
+    if (B.min > 0 || B.label !== "instant") P.buffs.push({ id: Date.now().toString(36), spell: M.spell, target: M.target, mode, lvl, at: Date.now(), atk: bestAtk });
     // one-off effects on hit points
     const st = M.target === "self" ? null : companionList(c, D).find(x => x.key === M.target)?.st;
     if (fx.hpMax) { const n = fx.hpMax(lvl); if (st) { if (st.hp !== undefined) st.hp += n; } else if (P.hp !== null && P.hp !== undefined) P.hp += n; }
@@ -206,6 +225,7 @@ const BUFF_ACT = {
   },
   buffEnd: el => { const c = S.char, P = c.play, b = (P.buffs || []).find(x => x.id === el.dataset.id); if (!b) return;
     P.buffs = P.buffs.filter(x => x !== b); const B = buffInfo(b.spell), fx = buffFx(b); if (b.res && P.active) delete P.active[b.res];
+    if (fx.battleFam && c.comps?.[b.target]) c.comps[b.target].temp = 0;   // its remaining Temporary HP vanish
     if (B?.conc && !P.buffs.some(x => buffInfo(x.spell)?.conc)) P.conditions = P.conditions.filter(x => x !== "Concentrating");
     if (fx.cond) { if (b.target === "self") P.conditions = P.conditions.filter(x => x !== fx.cond); else { const st = c.comps?.[b.target] || (c.ownComps || []).find(o => "own:" + o.id === b.target); if (st?.cond) st.cond = st.cond.filter(x => x !== fx.cond); } }
     if (fx.hpMax && b.target === "self") { const D = derive(c); P.hp = Math.min(P.hp ?? D.hpMax, D.hpMax); }

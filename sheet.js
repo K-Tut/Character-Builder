@@ -101,9 +101,10 @@ function stripOptions(txt, kids) {
   return String(txt || "").split("\n").filter(l => { const t = l.trim().replace(/^[•*-]\s*/, "").toLowerCase(); return !names.some(n => t.startsWith(n + ".") || t.startsWith(n + ":") || t.startsWith(n + " (")); }).join("\n");
 }
 function castButtons(name, l, c, D) {
-  if (!buffInfo(name)) return "";
-  const comps = companionList(c, D); l = isNaN(+l) ? ((c.spells || []).find(x => x.name === name)?.level ?? 1) : +l;
-  return `<div class="row" style="margin-bottom:8px"><button class="small" data-act="castOpen" data-n="${esc(name)}" data-l="${+l || 0}" data-t="self">✨ Cast on yourself</button>${comps.length ? `<button class="small ghost" data-act="castOpen" data-n="${esc(name)}" data-l="${+l || 0}" data-t="${esc(comps[0].key)}">✨ Cast on ${esc(comps.length > 1 ? "a companion" : comps[0].name)}</button>` : ""}</div>`;
+  const BI = buffInfo(name); if (!BI) return "";
+  const comps = companionList(c, D).filter(x => !BI.compOnly || BI.compOnly.includes(x.key));
+  if (BI.compOnly && !comps.length) return `<div class="small muted" style="margin-bottom:8px">Needs a familiar (Find Familiar) to cast this on.</div>`; l = isNaN(+l) ? ((c.spells || []).find(x => x.name === name)?.level ?? 1) : +l;
+  return `<div class="row" style="margin-bottom:8px">${BI.compOnly ? "" : `<button class="small" data-act="castOpen" data-n="${esc(name)}" data-l="${+l || 0}" data-t="self">✨ Cast on yourself</button>`}${comps.length ? `<button class="small ghost" data-act="castOpen" data-n="${esc(name)}" data-l="${+l || 0}" data-t="${esc(comps[0].key)}">✨ Cast on ${esc(comps.length > 1 ? "a companion" : comps[0].name)}</button>` : ""}</div>`;
 }
 function isBloodied(c, D) { const hp = c.play?.hp ?? D.hpMax; return hp > 0 && hp <= Math.floor(D.hpMax / 2); }
 // reasons the character has Advantage on attack rolls right now
