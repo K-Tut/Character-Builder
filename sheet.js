@@ -122,6 +122,19 @@ function gunUI(c, a, i) {
     <button class="small ${left ? "ghost" : ""}" data-act="gunReload" data-i="${i}">⟳ Reload</button><span class="small muted">Bonus Action or one attack</span>
     <a href="#" class="small" data-act="gunSet" data-i="${i}" title="Shots per reload">⚙</a>${set ? ` <select class="small" data-act="gunMag" data-i="${i}">${[1, 2, 3, 4, 5, 6, 8, 10, 12].map(n => `<option ${n === a.mag ? "selected" : ""}>${n}</option>`).join("")}</select> <span class="small muted">shots</span>` : ""}</div>`;
 }
+// lowest number a Hit Die can count as (Bloodlust: 1–2 count as 3 · Durable: twice your Con modifier)
+function hdMin(D) { let v = 0, src = ""; D.feats.forEach(f => { const fn = FEATS[f.name]?.hdMin; if (fn) { const m = fn(D); if (m > v) { v = m; src = f.name; } } }); return { v, src }; }
+// Sanguine Feast (Bloodlust): use 1, spend your biggest Hit Die, heal roll + Con
+function sanguineFeast() {
+  const c = S.char, D = derive(c), r = D.resources.find(x => x.key === "feat_bloodlust"); if (!r) return;
+  if ((+c.play.used[r.key] || 0) >= r.max) return toast("No uses of Sanguine Feast left");
+  const hd = D.hitDice.slice().sort((a, b) => +b.die.slice(1) - +a.die.slice(1)).find(x => x.n - (c.play.hd[x.die] || 0) > 0);
+  if (!hd) return toast("No Hit Dice left");
+  const raw = rollDie(+hd.die.slice(1)), mn = hdMin(D), roll = Math.max(raw, mn.v), heal = Math.max(0, roll + D.mod.con);
+  c.play.used[r.key] = (+c.play.used[r.key] || 0) + 1; c.play.hd[hd.die] = (c.play.hd[hd.die] || 0) + 1;
+  c.play.hp = Math.min(D.hpMax, Math.min(c.play.hp ?? D.hpMax, D.hpMax) + heal); save(); render();
+  toast(`🩸 Sanguine Feast: ${hd.die} rolled ${raw}${roll > raw ? " → " + roll : ""} ${sgn(D.mod.con)} = +${heal} HP`);
+}
 // damage dialog with the effects of the chosen special ammunition
 function withAmmo(dmg, am) { return { ...dmg, riders: (dmg.riders || []).concat(ammoRiders(am)), note: [dmg.note, "🏹 " + am.name + (am.fx.magic ? " — counts as magical" : "")].filter(Boolean).join(" · ") }; }
 function damageRiders(c, D, a) {
@@ -243,7 +256,7 @@ function renderSheet() {
     ${D.cls.rogue ? `<p class="small">Sneak Attack: <b class="roll" ${RD("Sneak Attack", Math.ceil(D.cls.rogue / 2) + "d6")}>🎲 ${Math.ceil(D.cls.rogue / 2)}d6</b></p>` : ""}${D.cls.barbarian ? `<p class="small">Rage damage: <b>+${at(step({ 1: 2, 9: 3, 16: 4 }), D.cls.barbarian)}</b></p>` : ""}</div>`;
   if (D.wildShape && typeof wildTraitsCard === "function") c2 += wildTraitsCard(D);
   const featsAll = D.resources.length ? collectFeatures(c, D) : [];
-  if (D.resources.length) c2 += `<div class="card"><h3>Resources</h3>${D.resources.map(r => `<div class="res"><span class="n"><b class="resname" data-act="resInfo" data-k="${esc(r.key)}" title="Show description">${esc(r.name)} <span class="small muted">ⓘ</span></b>${actTag(resKind(r, featsAll))}${r.die ? ` <span class="chip">${esc(r.die)}</span>` : ""}<div class="small muted">${r.reset === "SR" ? "Short rest" : r.reset === "LR" ? "Long rest" : ""}${r.note ? " · " + esc(r.note) : ""}</div></span>${r.key === "portent" ? portentDice(r, P) : pips(r.key, r.max, P.used[r.key])}</div>${resChildren(r, D, featsAll).map(k => `<div class="reskid" data-act="resKid" data-k="${esc(r.key)}" data-n="${esc(k.name)}"><span class="kidarrow">↳</span><b>${esc(k.name)}</b>${actTag(actKind(k.text))}<span class="small muted">ⓘ</span>${k.cost ? `<button class="small kiduse" title="Costs ${k.cost} ${esc(r.name)}" data-act="kidUse" data-k="${esc(r.key)}" data-n="${esc(k.name)}" ${r.max - (+P.used[r.key] || 0) < k.cost ? "disabled" : ""}>Use</button>` : ""}</div>`).join("")}
+  if (D.resources.length) c2 += `<div class="card"><h3>Resources</h3>${D.resources.map(r => `<div class="res"><span class="n"><b class="resname" data-act="resInfo" data-k="${esc(r.key)}" title="Show description">${esc(r.name)} <span class="small muted">ⓘ</span></b>${actTag(resKind(r, featsAll))}${r.die ? ` <span class="chip">${esc(r.die)}</span>` : ""}<div class="small muted">${r.reset === "SR" ? "Short rest" : r.reset === "LR" ? "Long rest" : ""}${r.note ? " · " + esc(r.note) : ""}</div></span>${r.key === "feat_bloodlust" ? `<button class="small" data-act="sanguine" title="Spend a use and a Hit Die, heal">🩸 Feast</button>` : ""}${r.key === "portent" ? portentDice(r, P) : pips(r.key, r.max, P.used[r.key])}</div>${resChildren(r, D, featsAll).map(k => `<div class="reskid" data-act="resKid" data-k="${esc(r.key)}" data-n="${esc(k.name)}"><span class="kidarrow">↳</span><b>${esc(k.name)}</b>${actTag(actKind(k.text))}<span class="small muted">ⓘ</span>${k.cost ? `<button class="small kiduse" title="Costs ${k.cost} ${esc(r.name)}" data-act="kidUse" data-k="${esc(r.key)}" data-n="${esc(k.name)}" ${r.max - (+P.used[r.key] || 0) < k.cost ? "disabled" : ""}>Use</button>` : ""}</div>`).join("")}
     ${r.forms ? `<div class="row small formrow">${(P.active || {})[r.key] ? `<span class="chip acc">Active: ${esc(P.active[r.key])}</span><a href="#" data-act="endForm" data-k="${r.key}">end</a>` : `<span class="muted">Use as:</span>${r.forms.map(f => `<button class="small ghost" data-act="useForm" data-k="${r.key}" data-f="${esc(f)}">${esc(f)}</button>`).join("")}`}</div>` : ""}`).join("")}</div>`;
   if (D.slots.length || D.pact || D.spellPoints) c2 += `<div class="card"><h3>${D.spellPoints ? "Spell points" : "Spell slots"}</h3>${slotRows(D, P)}</div>`;
   c2 += companionCard(c, D);
@@ -747,9 +760,9 @@ const ACT = {
   shortRest: () => openModal({ type: "shortRest" }),
   hdRoll: el => {
     const c = S.char, D = derive(c), die = el.dataset.d, sides = +die.slice(1);
-    const roll = rollDie(sides), heal = Math.max(0, roll + D.mod.con);
+    const raw = rollDie(sides), mn = hdMin(D), roll = Math.max(raw, mn.v), heal = Math.max(0, roll + D.mod.con);
     c.play.hd[die] = (c.play.hd[die] || 0) + 1; c.play.hp = Math.min(D.hpMax, Math.min(c.play.hp ?? D.hpMax, D.hpMax) + heal);
-    S.modal.log = (S.modal.log ? S.modal.log + " · " : "") + `${die}: rolled ${roll} ${sgn(D.mod.con)} = +${heal} HP`;
+    S.modal.log = (S.modal.log ? S.modal.log + " · " : "") + `${die}: rolled ${raw}${roll > raw ? ` → ${roll} (${mn.src})` : ""} ${sgn(D.mod.con)} = +${heal} HP`;
     save(); render();
   },
   srFinish: () => {
@@ -773,6 +786,7 @@ const ACT = {
     const gun = a.mag && el.dataset.at[0] === "w" ? { i: +el.dataset.at.slice(1), left: gunLeft(c, +el.dataset.at.slice(1), a), mag: a.mag } : null;
     if (el.dataset.k === "hit") Dice.ask({ kind: "d20", title: a.name + " attack", mod: a.hit, then: dmg, suggest: adv.length ? "adv" : "", why: adv.join(" · "), ammo, gun });
     else { const am = ammo && ammo.list.find(x => x.special && x.name === ammo.sel); Dice.ask({ kind: "dmg", ...(am ? withAmmo(dmg, am) : dmg) }); } },
+  sanguine: (el, e) => { e?.stopPropagation(); sanguineFeast(); },
   gunReload: (el, e) => { e?.stopPropagation(); const P = S.char.play; (P.mag ||= {})[+el.dataset.i] = 0; save(); render(); toast("Reloaded"); },
   gunSet: (el, e) => { e?.preventDefault(); S.ui.gunSet = S.ui.gunSet === +el.dataset.i ? null : +el.dataset.i; render(); },
   wpnNew: () => { S.ui.wpnAdd = !S.ui.wpnAdd; render(); },
