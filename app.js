@@ -185,6 +185,7 @@ function restFeats(c) {
     if (lv.asi?.mode === "feat" && lv.asi.feat?.name) out.push({ ...lv.asi.feat, src: CLASSES[lv.cls].name + " lvl " + classLevelAt(c, i), path: "levels." + i + ".asi.feat" });
   });
   (c.bonusFeats || []).forEach((f, i) => { if (f && f.name) out.push({ ...f, src: "Extra feat", path: "bonusFeats." + i }); });
+  if (typeof itemFeats === "function") itemFeats(c).forEach(f => { if (!out.some(x => norm(x.name) === norm(f.name))) out.push(f); });
   return out;
 }
 function classLevelAt(c, i) { let n = 0; for (let j = 0; j <= i; j++) if (c.levels[j].cls === c.levels[i].cls) n++; return n; }
@@ -248,6 +249,7 @@ function derive(c) {
   (sp?.skills || []).forEach(s => prof.add(s));
   for (const k in D.subs) (D.subs[k].skills || []).forEach(s => prof.add(s));
   for (const k in D.pools) if (k.startsWith("skills:") || k === "skillsLore" || k === "keenSenses" || k === "skillful" || k === "primalKnowledge" || k === "spSkills" || POOLS[k]?.skill) picked(k).slice(0, D.pools[k].max).forEach(s => prof.add(s));
+  fxProfs(c, prof, exp, tools);
   const featExp = [];
   D.feats.forEach(f => {
     const fd = FEATS[f.name] || {};
@@ -273,7 +275,9 @@ function derive(c) {
   // saves
   D.saveProf = new Set(D.startCls ? CLASSES[D.startCls].saves : []);
   D.feats.forEach(f => { if (FEATS[f.name]?.saveFromAbil && f.abil) D.saveProf.add(f.abil); (f.picks?.gen?.saves || []).forEach(a => D.saveProf.add(a)); });
+  fxApply(c, D, "saves");
   D.save = {}; ABILITIES.forEach(a => D.save[a] = D.mod[a] + (D.saveProf.has(a) ? D.pb : 0));
+  fxApply(c, D, "savesBonus");
 
   // jack of all trades
   const jack = (D.cls.bard || 0) >= 2 ? Math.floor(D.pb / 2) : 0;
@@ -282,6 +286,7 @@ function derive(c) {
   // Thaumaturge (Cleric) / Magician (Druid): + Wisdom modifier (min. +1) to two Intelligence skills
   const skillPlus = (skills, v, src) => skills.forEach(s => { D.skill[s].v += v; D.skill[s].bonus.push(`${sgn(v)} ${src}`); });
   if (D.cls.cleric && picked("divineOrder").includes("Thaumaturge")) skillPlus(["Arcana", "Religion"], Math.max(1, D.mod.wis), "Thaumaturge (Wis)");
+  fxApply(c, D, "skills");
   if (D.cls.druid && picked("primalOrder").includes("Magician")) skillPlus(["Arcana", "Nature"], Math.max(1, D.mod.wis), "Magician (Wis)");
   // languages: Common + 2 standard + class languages + Deft Explorer + extras
   const langs = ["Common"]; D.langFrom = { Common: "everyone" };
@@ -291,6 +296,7 @@ function derive(c) {
   picked("langDeft").slice(0, D.pools.langDeft?.max || 0).forEach(l => addL(l, "Ranger: Deft Explorer"));
   picked("langRogue").slice(0, D.pools.langRogue?.max || 0).forEach(l => addL(l, "Rogue: Thieves' Cant"));
   String(c.langExtra || "").split(/[,;]/).forEach(l => addL(l, "added by you"));
+  fxApply(c, D, "langs").forEach(([l, src]) => addL(l, src));
   D.languages = langs;
   D.skillAdv = typeof skillAdvantages === "function" ? skillAdvantages(c, D) : {};
   D.passive = { perception: 10 + D.skill.Perception.v, insight: 10 + D.skill.Insight.v, investigation: 10 + D.skill.Investigation.v };
@@ -305,6 +311,7 @@ function derive(c) {
   }
   D.fx.armor.forEach(x => armorT.add(x)); D.fx.wprof.forEach(x => wT.add(x));
   D.feats.forEach(f => { const fd = FEATS[f.name] || {}; (fd.armor || []).forEach(x => armorT.add(x)); (fd.wprof || []).forEach(x => wT.add(x)); });
+  fxApply(c, D, "training").forEach(e => e.kind === "armor" ? armorT.add(e.value) : wT.add(e.value));
   D.armorTraining = ["Light armor", "Medium armor", "Heavy armor", "Shields"].filter(x => armorT.has(x));
   D.wprof = wT;
   D.weaponText = wT.has("martial") ? "Simple and Martial weapons" : [wT.has("simple") && "Simple weapons", wT.has("martialFL") && "Martial weapons with Finesse or Light", wT.has("martialL") && "Martial weapons with Light", wT.has("martialRanged") && "Martial ranged weapons"].filter(Boolean).join(", ");
@@ -320,6 +327,7 @@ function derive(c) {
   if (sp?.hpPerLevel) hp += sp.hpPerLevel * D.level;
   D.feats.forEach(f => { const fd = FEATS[f.name] || {}; if (fd.hpPerLevel) hp += fd.hpPerLevel * D.level; if (fd.hpFlat) hp += fd.hpFlat; });
   for (const k in D.subs) if (D.subs[k].hpPerLevel) hp += D.subs[k].hpPerLevel * D.cls[k];
+  hp += fxBonus(c, "hp") + fxBonus(c, "hplvl") * D.level;
   D.hpMax = Math.max(hp + (+c.hpBonus || 0), D.level ? 1 : 0);
   D.hitDice = Object.keys(D.cls).map(k => ({ die: "d" + CLASSES[k].hd, n: D.cls[k], cls: k }));
   // merge dice of same size
@@ -340,12 +348,14 @@ function derive(c) {
   if (c.shield) ac += 2;
   if (arm.kind !== "none" && styles.includes("Defense")) ac += 1;
   ac += +c.acBonus || 0;
+  ac += fxBonus(c, "ac");
   D.ac = ac; D.armor = arm;
   if (arm.kind !== "none" && arm.kind !== "light" && !armorT.has(cap(arm.kind) + " armor")) D.warnings.push(`Not trained in ${arm.kind} armor`);
   if (arm.kind === "light" && !armorT.has("Light armor")) D.warnings.push("Not trained in light armor");
 
   // initiative / speed / senses
   D.init = D.mod.dex + (D.feats.some(f => f.name === "Alert") ? D.pb : 0) + jack + (+c.initBonus || 0);
+  D.init += fxBonus(c, "init");
   if (D.subs?.ranger?.name === "Gloom Stalker" && (D.cls.ranger || 0) >= 3) { D.init += D.mod.wis; D.initFrom = (D.initFrom || []).concat("Dread Ambusher +" + D.mod.wis); }
   let speed = (spc.speed || sp?.speed || 30);
   for (const k in D.cls) {
@@ -357,10 +367,10 @@ function derive(c) {
   speed += +c.speedBonus || 0;
   if (arm.str && D.score.str < arm.str) { speed -= 10; D.warnings.push(`${arm.name} needs Strength ${arm.str} — speed −10 ft`); }
   if (c.play.exhaustion) speed = Math.max(0, speed - 5 * c.play.exhaustion);
-  D.speed = speed;
+  D.speed = speed + fxBonus(c, "speed");
   D.darkvision = spc.darkvision || sp?.darkvision || 0;
   if (D.pools.runes && (c.pools.runes || []).slice(0, D.pools.runes.max).includes("Stone Rune")) D.darkvision = Math.max(D.darkvision, 120);
-  (c.extraFeats || []).map(xfParse).forEach(x => { if (x.sp && /darkvision/i.test(x.name)) D.darkvision = Math.max(D.darkvision, SPECIES[x.sp]?.darkvision || 60); });
+  xfAll(c).map(xfParse).forEach(x => { if (x.sp && /darkvision/i.test(x.name)) D.darkvision = Math.max(D.darkvision, SPECIES[x.sp]?.darkvision || 60); });
   D.size = c.species.size || (sp ? sp.size.split(" or ")[0] : "Medium");
   D.resist = [...(sp?.resist || []), ...(spc.resist || [])];
   if (sp?.resistFromChoice && c.species.choice) { const m = c.species.choice.match(/\((.*)\)/); if (m) D.resist.push(m[1]); }
@@ -418,11 +428,12 @@ function derive(c) {
     for (const lv in sub.freeCasts || {}) if (D.cls[k] >= +lv) sub.freeCasts[lv].forEach(n => D.alwaysSpells.push({ name: n, cls: k, src: sub.name }));
   }
   // always-prepared spells of an extra "… Spells" feature, by character level
-  (c.extraFeats || []).map(xfParse).forEach(x => { const src = xfSource(x); if (!x.sub || !src?.spells || !/spells$/i.test(x.name)) return;
+  xfAll(c).map(xfParse).forEach(x => { const src = xfSource(x); if (!x.sub || !src?.spells || !/spells$/i.test(x.name)) return;
     for (const lv in src.spells) if (D.level >= +lv) src.spells[lv].forEach(n => { if (!D.alwaysSpells.some(s => s.name === n)) D.alwaysSpells.push({ name: n, cls: x.cls, src: src.name }); }); });
   const spSpells = { ...(sp?.spells || {}) }; for (const lv in spc.spells || {}) spSpells[lv] = [...(spSpells[lv] || []), ...spc.spells[lv]];
   for (const lv in spSpells) if (D.level >= +lv || (D.level === 0 && +lv === 1)) spSpells[lv].forEach(n => D.alwaysSpells.push({ name: n, cls: "species", src: sp.name + (c.species.choice ? " (" + c.species.choice + ")" : "") }));
   // spells an item can cast (own items: "Spell it can cast once per Long Rest")
+  fxApply(c, D, "spells");
   (c.weapons || []).concat(c.items || []).forEach(it => { if (it.freeSpell && !D.alwaysSpells.some(x => norm(x.name) === norm(it.freeSpell))) D.alwaysSpells.push({ name: it.freeSpell, cls: "feat", src: it.name }); });
   // spells from feats (Magic Initiate, Fey Touched, Shadow Touched …)
   D.featSpells = []; D.featCasters = [];
@@ -443,7 +454,7 @@ function derive(c) {
   }
   (sp?.resources || []).forEach(r => pushRes(r, D.level, sp.name));
   // resources of features taken in Build → Extra features (counted with your character level)
-  (c.extraFeats || []).map(xfParse).forEach(x => {
+  xfAll(c).map(xfParse).forEach(x => {
     const src = xfSource(x); if (!src) return;
     const list = (src.resources || []).filter(r => r.feature && norm(r.feature) === norm(x.name));
     const need = XF_RES[x.name]; if (need) list.push(...(CLASSES[need[0]].resources || []).filter(r => r.key === need[1]));
@@ -472,6 +483,7 @@ function derive(c) {
   for (const r of D.restChoices || []) if (r.pick && r.ch.free?.[r.pick]) r.ch.free[r.pick].forEach(n => addFree(n, r.sub.name + " (" + r.pick + ")", r.ch.label));
   (D.featSpells || []).forEach(s => { if (s.free) { const si = spellInfo(s.name); if (!si || si.level > 0) addFree(s.name, s.src, s.src); } });
   (c.weapons || []).concat(c.items || []).forEach(it => { if (it.freeSpell) addFree(it.freeSpell, it.name, it.name); });
+  fxApply(c, D, "resources");
   // own weapons with limited extra damage (e.g. poison dagger: +1d4 poison, 3× per Long Rest)
   (c.weapons || []).forEach(w => { const u = +w.cond?.uses; if (!u || !w.cond.dice) return; const key = wpnCondKey(w); if (D.resources.some(r => r.key === key)) return;
     D.resources.push({ key, name: w.name + ": +" + w.cond.dice, max: u, reset: "LR", feature: w.name, src: w.name, note: w.cond.note ? "when " + w.cond.note : "" }); });
@@ -516,6 +528,8 @@ function derive(c) {
     return { kind: "weapon", parts, dtype, ranged, heavy: props.includes("heavy"), thrown: props.includes("thrown"), featDmg, gwf, cond: w.cond || null, condKey: +w.cond?.uses ? wpnCondKey(w) : "", freeSpell: w.freeSpell || "", mag: /firearm/i.test(typeof ammoKindFor === "function" ? ammoKindFor(base.name) : "") && props.includes("ammunition") ? (+w.mag || GUN_MAG[base.name] || 1) : 0, ammoKind: props.includes("ammunition") && typeof ammoKindFor === "function" ? ammoKindFor(base.name) : "", dmgFormula, name: w.name || base.name, mastery, ab, abMod: D.mod[ab], baseProps: base.props, props: [base.props, mastery && "Mastery: " + mastery].filter(Boolean).join("; "), hit, dmg: dmg + (w.extra ? " + " + w.extra : ""), formula: `d20+${ABBR[ab]}${proficient ? "+Prof" : ""}${magic ? "+" + magic : ""}`, dformula: `${dice}+${ABBR[ab]}`, notes: [w.notes, w.custom ? w.note : "", w.cond?.dice ? "+" + w.cond.dice + (w.cond.note ? " when " + w.cond.note : "") : "", w.freeSpell ? w.freeSpell + " 1×/Long Rest" : ""].filter(Boolean).join(" · ") };
   });
 
+  { const ab = fxBonus(c, "attack"); if (ab) D.attacks.forEach(a => { a.hit += ab; a.formula += " +" + ab + " item"; });
+    const sb = fxBonus(c, "spellatk"); if (sb) [...D.casters, D.speciesCast, ...(D.featCasters || [])].filter(Boolean).forEach(x => { x.dc += sb; x.atk += sb; }); }
   // spell attacks you added in the Attacks card
   const cTier = 1 + (D.level >= 5) + (D.level >= 11) + (D.level >= 17);
   D.spellAttacks = (c.spellAttacks || []).map(sa => {
@@ -626,8 +640,8 @@ function collectFeatures(c, D) {
     });
   }
   // features taken from other classes (Build → Extra features)
-  (c.extraFeats || []).forEach(k => { const x = xfParse(k), src = xfSource(x); if (!src) return;
-    add("extra:" + k, x.name, "Extra · " + src.name, x.sp ? xfSpText(x.sp, x.name) : xfText(x.cls, x.sub, x.name), { cat: "extra", base: x.name }); });
+  xfAll(c).forEach(k => { const x = xfParse(k), src = xfSource(x); if (!src) return;
+    add("extra:" + k, x.name, (xfItemSrc(c, k) && !(c.extraFeats || []).includes(k) ? "Item: " + xfItemSrc(c, k) + " · " : "Extra · ") + src.name, x.sp ? xfSpText(x.sp, x.name) : xfText(x.cls, x.sub, x.name), { cat: "extra", base: x.name }); });
   // custom
   (c.custom || []).forEach((cf, i) => add("custom:" + i, cf.name || "Custom feature", "Custom", cf.text, { cat: "custom", customIdx: i }));
   return F;

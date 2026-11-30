@@ -87,7 +87,7 @@ function resChildren(r, D, feats) {
   const out = [], seen = new Set(); let add = (name, text, src, extra) => { if (seen.has(norm(name)) || norm(name) === norm(r.feature || "")) return; seen.add(norm(name)); out.push({ name, text, src, ...(extra || {}) }); };
   (RES_OPTS[r.key] || []).forEach(o => { if (!o.cls || (D.cls[o.cls] || 0) >= o.lvl) add(o.name, o.text, r.name, { cost: o.cost, opt: o }); });
   if (r.key === "channel") { const _add = add; add = (name, text, src, extra) => _add(name, text, src, { cost: 1, ...(extra || {}) }); }   // every Channel Divinity option uses 1
-  for (const [cls, names] of Object.entries(RES_BASE_OPTS[r.key] || {})) if (D.cls[cls] || (S.char.extraFeats || []).some(k => k.startsWith(cls + "|"))) names.forEach(n => {
+  for (const [cls, names] of Object.entries(RES_BASE_OPTS[r.key] || {})) if (D.cls[cls] || xfAll(S.char).some(k => k.startsWith(cls + "|"))) names.forEach(n => {
     const f = feats.find(x => norm(x.name) === norm(n)); if (f || D.cls[cls]) add(n, f?.text || lookup(n, [classSlug(cls)].filter(Boolean), CLASS_OPT_DESC[n] || ""), f?.src || CLASSES[cls].name); });
   feats.forEach(f => { if (f.res && f.res !== r) return;
     if (r.key === "channel" && /^channel divinity\s*:/i.test(f.base || f.name)) return add((f.base || f.name).replace(/^channel divinity\s*:\s*/i, ""), f.text, f.src);
@@ -258,7 +258,7 @@ function renderSheet() {
   if (t === "features") c3 += sheetFeatures(c, D);
   else if (t === "spells") c3 += sheetSpells(c, D);
   else if (t === "inventory") c3 += `<div class="row">${["cp", "sp", "ep", "gp", "pp"].map(k => `<label class="small">${k.toUpperCase()} ${inp("coins." + k, +c.coins[k] || 0, { type: "number", style: "width:64px" })}</label>`).join("")}</div>
-    <table class="t" style="margin-top:8px"><tr><th>Item</th><th class="num">Qty</th><th>Notes</th><th></th></tr>${c.items.map((it, i) => `<tr><td>${inp(`items.${i}.name`, it.name, { style: "width:100%" })}</td><td class="num">${inp(`items.${i}.qty`, +it.qty || 1, { type: "number", style: "width:56px" })}</td><td>${inp(`items.${i}.note`, it.note || "", { style: "width:100%" })}</td><td style="white-space:nowrap">${it.desc || it.img ? `<button class="small ghost" data-act="itemInfo" data-i="${i}" title="Description">${it.img ? `<img src="${it.img}" style="width:22px;height:22px;object-fit:cover;border-radius:4px;vertical-align:middle">` : "ⓘ"}</button>` : ""}<button class="small ghost" data-act="del" data-p="items" data-i="${i}">✕</button></td></tr>`).join("")}</table>
+    <table class="t" style="margin-top:8px"><tr><th>Item</th><th class="num">Qty</th><th>Notes</th><th></th></tr>${c.items.map((it, i) => `<tr><td>${inp(`items.${i}.name`, it.name, { style: "width:100%" })}${(it.effects || []).length ? `<div class="small itemfx ${it.off ? "off" : ""}">${it.effects.map(e => `<span class="chip ${it.off ? "" : "acc"}">✨ ${esc(fxLabel(e))}</span>`).join("")} <button class="small ghost" data-act="itemFxToggle" data-i="${i}">${it.off ? "▶ switch on" : "⏸ switch off"}</button></div>` : ""}</td><td class="num">${inp(`items.${i}.qty`, +it.qty || 1, { type: "number", style: "width:56px" })}</td><td>${inp(`items.${i}.note`, it.note || "", { style: "width:100%" })}</td><td style="white-space:nowrap">${it.desc || it.img ? `<button class="small ghost" data-act="itemInfo" data-i="${i}" title="Description">${it.img ? `<img src="${it.img}" style="width:22px;height:22px;object-fit:cover;border-radius:4px;vertical-align:middle">` : "ⓘ"}</button>` : ""}<button class="small ghost" data-act="del" data-p="items" data-i="${i}">✕</button></td></tr>`).join("")}</table>
     <div class="row" style="margin-top:8px"><button data-act="shopOpen">🛒 Shop</button><button class="small ghost" data-act="addItem">+ Add item by hand</button></div><p class="small muted">Armor: ${esc(D.armor.name)}${c.shield ? " + Shield" : ""} (change in Build → Equipment)</p>`;
   else if (t === "notes") c3 += `<textarea data-live="notes" style="min-height:420px">${esc(c.notes)}</textarea>`;
   else if (t === "story") c3 += `${c.storyImage ? `<img src="${c.storyImage}" style="float:right;max-width:40%;border-radius:8px;margin:0 0 8px 10px">` : ""}<div class="desc">${para(c.backstory) || '<span class="muted">Write the backstory in Build → Story.</span>'}</div>`;
@@ -589,7 +589,7 @@ const ACT = {
   open: el => openChar(el.dataset.id),
   homeMode: el => { try { localStorage.setItem("homeMode", el.dataset.v); } catch (e) { } render(); },
   ccScroll: el => { const t = document.getElementById("cctrack"); if (t) t.scrollBy({ left: +el.dataset.d * Math.max(200, t.clientWidth * 0.8), behavior: "smooth" }); },
-  dsRoll: () => Dice.ask({ kind: "d20", title: "Death saving throw", mod: 0, onDone: applyDeathSave }),
+  dsRoll: () => Dice.ask({ kind: "d20", title: "Death saving throw", mod: fxBonus(S.char, "death"), onDone: applyDeathSave }),
   dsTap: el => { const P = S.char.play, k = el.dataset.k, i = +el.dataset.i; P.ds[k] = P.ds[k] > i ? i : i + 1; save(); render(); },
   spFilter: el => { S.ui.spf = el.dataset.f; render(); },
   bspClear: () => { S.ui.bspf = S.ui.bspd = S.ui.bspr = ""; render(); },
