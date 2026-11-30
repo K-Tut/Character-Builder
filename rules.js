@@ -21,7 +21,9 @@ const SKILLS = {
 };
 const ALL_SKILLS = Object.keys(SKILLS);
 
-const POINT_BUY_COST = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
+// point buy steps: below 8 only in steps of 2 (8 → 6 → 4)
+function pbStep(v, d) { return d < 0 ? (v <= 8 ? v - 2 : v - 1) : (v < 8 ? v + 2 : v + 1); }
+const POINT_BUY_COST = { 4: -2, 6: -1, 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
 
 // Spell slots by caster level (multiclass table)
 const SLOTS = [

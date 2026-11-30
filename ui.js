@@ -1,4 +1,4 @@
-const APP_VERSION = "2026-11-30a";
+const APP_VERSION = "2026-11-30b";
 "use strict";
 /* ============ UI: state, binding, home, builder ============ */
 
@@ -523,9 +523,10 @@ function bAbilities(c, D) {
   <div class="row"><label><input type="radio" name="am" data-act="abilMethod" value="pointbuy" ${pb ? "checked" : ""}> Point buy (27)</label>
   <label><input type="radio" name="am" data-act="abilMethod" value="manual" ${!pb ? "checked" : ""}> Manual / rolled / standard array</label>
   ${pb ? `<span class="chip ${spent > 27 ? "acc" : ""}" style="font-size:14px">Points: ${27 - spent} left</span>` : `<button class="ghost small" data-act="stdArray">Fill standard array 15,14,13,12,10,8</button>`}</div>
+  ${pb ? `<label class="small" style="display:block;margin-top:6px"><input type="checkbox" data-act="pbLow" ${c.pbLow ? "checked" : ""}> Allow scores below 8 (house rule): 8 → 6 gives +1 point, 6 → 4 another +1 · lowest is 4</label>` : ""}
   <table class="t" style="margin-top:10px;max-width:640px"><tr><th>Ability</th><th class="num">Base</th><th class="num">Bonus</th><th class="num">Total</th><th class="num">Mod</th></tr>
   ${ABILITIES.map(a => `<tr style="background:var(--${a})"><td><b>${ABILITY_NAMES[a]}</b>${D.startCls && CLASSES[D.startCls].primary.includes(a) ? ' <span class="chip">primary</span>' : ""}</td>
-    <td class="num">${pb ? `<button class="small ghost" data-act="pbm" data-a="${a}" data-d="-1" ${c.base[a] <= 8 ? "disabled" : ""}>−</button> <b style="display:inline-block;width:24px">${c.base[a]}</b> <button class="small ghost" data-act="pbm" data-a="${a}" data-d="1" ${c.base[a] >= 15 || (POINT_BUY_COST[c.base[a] + 1] - POINT_BUY_COST[c.base[a]]) > 27 - spent ? "disabled" : ""}>+</button>` : inp("base." + a, c.base[a], { type: "number" })}</td>
+    <td class="num">${pb ? `<button class="small ghost" data-act="pbm" data-a="${a}" data-d="-1" ${c.base[a] <= (c.pbLow ? 4 : 8) ? "disabled" : ""}>−</button> <b style="display:inline-block;width:24px">${c.base[a]}</b> <button class="small ghost" data-act="pbm" data-a="${a}" data-d="1" ${c.base[a] >= 15 || (POINT_BUY_COST[pbStep(c.base[a], 1)] - POINT_BUY_COST[c.base[a]]) > 27 - spent ? "disabled" : ""}>+</button>` : inp("base." + a, c.base[a], { type: "number" })}</td>
     <td class="num">${D.bonus[a] ? sgn(D.bonus[a]) : ""}</td><td class="num big">${D.score[a]}</td><td class="num big">${sgn(D.mod[a])}</td></tr>`).join("")}</table>
   <p class="small muted">Bonuses come from your background and from Ability Score Improvements / feats chosen when levelling.</p></div>
   <div class="card"><h3>Ability used for skills</h3><p class="small muted">Change which ability a skill uses by default — e.g. Strength for Intimidation if your DM allows it. Rolls and the sheet then use that ability.</p>
