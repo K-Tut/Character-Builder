@@ -190,6 +190,7 @@ function restFeats(c) {
 function classLevelAt(c, i) { let n = 0; for (let j = 0; j <= i; j++) if (c.levels[j].cls === c.levels[i].cls) n++; return n; }
 
 // ---------- DERIVE: everything computed ----------
+const GUN_MAG = { Pistol: 2, Musket: 1 };   // shots before you must reload (change per gun on the sheet)
 function wpnCondKey(w) { return "wx_" + norm(w.name).replace(/ /g, "_"); }
 function derive(c) {
   const D = { c, warnings: [] };
@@ -512,7 +513,7 @@ function derive(c) {
     if (exDice) parts.push({ f: exDice[0].replace(/\s+/g, ""), type: exType });
     const gwf = !ranged && (props.includes("two-handed") || (props.includes("versatile") && !c.shield)) && (styles.includes("Great Weapon Fighting") || D.feats.some(f => f.name === "Great Weapon Fighting"));
     if (props.includes("heavy") && hasFeat("Great Weapon Master")) featDmg.push("GWM +" + D.pb);
-    return { kind: "weapon", parts, dtype, ranged, heavy: props.includes("heavy"), thrown: props.includes("thrown"), featDmg, gwf, cond: w.cond || null, condKey: +w.cond?.uses ? wpnCondKey(w) : "", freeSpell: w.freeSpell || "", ammoKind: props.includes("ammunition") && typeof ammoKindFor === "function" ? ammoKindFor(base.name) : "", dmgFormula, name: w.name || base.name, mastery, ab, abMod: D.mod[ab], baseProps: base.props, props: [base.props, mastery && "Mastery: " + mastery].filter(Boolean).join("; "), hit, dmg: dmg + (w.extra ? " + " + w.extra : ""), formula: `d20+${ABBR[ab]}${proficient ? "+Prof" : ""}${magic ? "+" + magic : ""}`, dformula: `${dice}+${ABBR[ab]}`, notes: [w.notes, w.custom ? w.note : "", w.cond?.dice ? "+" + w.cond.dice + (w.cond.note ? " when " + w.cond.note : "") : "", w.freeSpell ? w.freeSpell + " 1×/Long Rest" : ""].filter(Boolean).join(" · ") };
+    return { kind: "weapon", parts, dtype, ranged, heavy: props.includes("heavy"), thrown: props.includes("thrown"), featDmg, gwf, cond: w.cond || null, condKey: +w.cond?.uses ? wpnCondKey(w) : "", freeSpell: w.freeSpell || "", mag: /firearm/i.test(typeof ammoKindFor === "function" ? ammoKindFor(base.name) : "") && props.includes("ammunition") ? (+w.mag || GUN_MAG[base.name] || 1) : 0, ammoKind: props.includes("ammunition") && typeof ammoKindFor === "function" ? ammoKindFor(base.name) : "", dmgFormula, name: w.name || base.name, mastery, ab, abMod: D.mod[ab], baseProps: base.props, props: [base.props, mastery && "Mastery: " + mastery].filter(Boolean).join("; "), hit, dmg: dmg + (w.extra ? " + " + w.extra : ""), formula: `d20+${ABBR[ab]}${proficient ? "+Prof" : ""}${magic ? "+" + magic : ""}`, dformula: `${dice}+${ABBR[ab]}`, notes: [w.notes, w.custom ? w.note : "", w.cond?.dice ? "+" + w.cond.dice + (w.cond.note ? " when " + w.cond.note : "") : "", w.freeSpell ? w.freeSpell + " 1×/Long Rest" : ""].filter(Boolean).join(" · ") };
   });
 
   // spell attacks you added in the Attacks card

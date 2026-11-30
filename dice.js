@@ -121,6 +121,7 @@ const Dice = {
       <div class="diceformula">${base}${ex ? " " + ex : ""}${c.bonus ? ` <span class="chip acc">${sgn(+c.bonus)}</span>` : ""}${exh ? ` <span class="chip warn">exhaustion −${exh}</span>` : ""}</div>
       ${c.note ? `<div class="small" style="margin:-2px 0 6px">📝 ${esc(c.note)}</div>` : ""}
       ${riders ? `<div class="riders"><div class="small muted">Add to this hit:</div>${riders}</div>` : ""}
+      ${d20 && c.gun ? `<div class="small ${c.gun.left ? "" : "warn"}" style="margin:4px 0">🔫 ${c.gun.left ? `${c.gun.left} of ${c.gun.mag} shots loaded — this uses one` : "Empty! Reload first (Bonus Action or one attack)"}</div>` : ""}
       ${d20 && c.ammo ? this.ammoUI(c.ammo) : ""}
       <div class="row small" style="margin:6px 0">${d20 ? `<button class="ghost small" data-act="diceEx" data-n="1" data-s="4" data-g="1">+1d4 Bless/Guidance</button><button class="ghost small" data-act="diceEx" data-n="1" data-s="4" data-g="-1">−1d4 Bane</button>` : `<button class="ghost small" data-act="diceEx" data-n="1" data-s="6" data-g="1">+1d6</button><button class="ghost small" data-act="diceEx" data-n="2" data-s="6" data-g="1">+2d6</button>`}</div>
       <div class="row small">Add <select id="dxn">${[1, 2, 3, 4, 5, 6, 8, 10].map(n => `<option>${n}</option>`).join("")}</select>
@@ -149,7 +150,8 @@ const Dice = {
   },
   go(mode) {
     const c = this.cur; this.cur.bonus = +(document.getElementById("dxb")?.value || 0);
-    if (c.kind === "d20" && c.ammo) this.useAmmo(c);
+    if (c.kind === "d20" && c.ammo && !(c.gun && !c.gun.left)) this.useAmmo(c);
+    if (c.kind === "d20" && c.gun && S.char) { const P = S.char.play, m = P.mag ||= {}; m[c.gun.i] = Math.min(c.gun.mag, (+m[c.gun.i] || 0) + 1); save(); render(); }
     let dice = [], flat = +c.bonus || 0; const tflat = {};
     const T0 = c.kind === "dmg" ? dtKey(c.parts[0]?.type) : "";
     if (c.kind === "d20") {

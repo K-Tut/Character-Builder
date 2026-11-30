@@ -114,6 +114,14 @@ function advantageHints(c, D) {
   if (isBloodied(c, D) && D.feats.some(f => f.name === "Purple Dragon Commandant")) out.push("Last Stand (Purple Dragon Commandant)");
   return out;
 }
+// firearms: loaded shots as red dots, Reload button (Bonus Action or one attack)
+function gunLeft(c, i, a) { return Math.max(0, a.mag - (+(c.play.mag || {})[i] || 0)); }
+function gunUI(c, a, i) {
+  const left = gunLeft(c, i, a), set = S.ui.gunSet === i;
+  return `<div class="gunrow"><span class="gundots" title="${left} of ${a.mag} shots loaded">${Array.from({ length: a.mag }, (_, k) => `<span class="pip ${k < left ? "" : "used"}"></span>`).join("")}</span>
+    <button class="small ${left ? "ghost" : ""}" data-act="gunReload" data-i="${i}">⟳ Reload</button><span class="small muted">Bonus Action or one attack</span>
+    <a href="#" class="small" data-act="gunSet" data-i="${i}" title="Shots per reload">⚙</a>${set ? ` <select class="small" data-act="gunMag" data-i="${i}">${[1, 2, 3, 4, 5, 6, 8, 10, 12].map(n => `<option ${n === a.mag ? "selected" : ""}>${n}</option>`).join("")}</select> <span class="small muted">shots</span>` : ""}</div>`;
+}
 // damage dialog with the effects of the chosen special ammunition
 function withAmmo(dmg, am) { return { ...dmg, riders: (dmg.riders || []).concat(ammoRiders(am)), note: [dmg.note, "🏹 " + am.name + (am.fx.magic ? " — counts as magical" : "")].filter(Boolean).join(" · ") }; }
 function damageRiders(c, D, a) {
@@ -226,7 +234,7 @@ function renderSheet() {
   </div>
   <div class="card"><div class="row"><h3 style="margin:0">Attacks</h3><span class="right row" style="gap:6px"><button class="small ghost" data-act="wpnNew" title="Add a weapon (also goes into your equipment)">＋ Weapon</button><button class="small ghost" data-act="spAtkNew" title="Add an attack from one of your spells">＋ Spell attack</button></span></div>
     ${S.ui.wpnAdd ? `<div class="row small addwpn"><select id="addw2">${WEAPONS.map(w => `<option>${w.name}</option>`).join("")}</select><label>Magic +<select id="addw2m">${[0, 1, 2, 3].map(n => `<option>${n}</option>`).join("")}</select></label><button class="small" data-act="wpnAdd">Add</button><a href="#" data-act="wpnNew">cancel</a></div>` : ""}
-    ${D.attacks.length || D.spellAttacks.length ? `<table class="t"><tr><th>Attack</th><th class="num">Hit / DC</th><th>Damage</th></tr>${D.attacks.map((a, i) => `<tr><td><b>${esc(a.name)}</b><div class="small muted">${esc(a.baseProps)}${a.mastery ? ` <span class="chip acc mastchip" data-act="mastInfo" data-i="${i}" title="What does ${esc(a.mastery)} do?">Mastery: ${esc(a.mastery)} ${(S.ui.mastOpen || {})[i] ? "▾" : "ⓘ"}</span>` : ""}${a.notes ? " · " + esc(a.notes) : ""}${a.ammoKind ? ` · <span class="${ammoFor(c, a.ammoKind).some(x => x.qty > 0) ? "" : "warn"}">🏹 ${ammoFor(c, a.ammoKind).map(x => x.qty + " " + esc(x.name)).join(", ") || "no " + esc(a.ammoKind)}</span>` : ""}</div></td><td class="num big roll${glowIf(a.buffHit)}" style="font-size:17px" ${ATK("w" + i, "hit")}>${sgn(a.hit)}</td><td class="roll${glowIf(D.buffed.dmg)}" ${ATK("w" + i, "dmg")}>${a.parts.map(partText).join(" + ")}${(a.featDmg || []).length ? ` <span class="small muted">(${esc(a.featDmg.join(", "))})</span>` : ""}${D.buffed.dmg ? ` <span class="buffplus">+ ${esc(D.buffed.dmg.join(", "))}</span>` : ""}</td></tr>
+    ${D.attacks.length || D.spellAttacks.length ? `<table class="t"><tr><th>Attack</th><th class="num">Hit / DC</th><th>Damage</th></tr>${D.attacks.map((a, i) => `<tr><td><b>${esc(a.name)}</b><div class="small muted">${esc(a.baseProps)}${a.mastery ? ` <span class="chip acc mastchip" data-act="mastInfo" data-i="${i}" title="What does ${esc(a.mastery)} do?">Mastery: ${esc(a.mastery)} ${(S.ui.mastOpen || {})[i] ? "▾" : "ⓘ"}</span>` : ""}${a.notes ? " · " + esc(a.notes) : ""}${a.mag ? gunUI(c, a, i) : ""}${a.ammoKind ? ` · <span class="${ammoFor(c, a.ammoKind).some(x => x.qty > 0) ? "" : "warn"}">🏹 ${ammoFor(c, a.ammoKind).map(x => x.qty + " " + esc(x.name)).join(", ") || "no " + esc(a.ammoKind)}</span>` : ""}</div></td><td class="num big roll${glowIf(a.buffHit)}" style="font-size:17px" ${ATK("w" + i, "hit")}>${sgn(a.hit)}</td><td class="roll${glowIf(D.buffed.dmg)}" ${ATK("w" + i, "dmg")}>${a.parts.map(partText).join(" + ")}${(a.featDmg || []).length ? ` <span class="small muted">(${esc(a.featDmg.join(", "))})</span>` : ""}${D.buffed.dmg ? ` <span class="buffplus">+ ${esc(D.buffed.dmg.join(", "))}</span>` : ""}</td></tr>
       ${a.mastery && (S.ui.mastOpen || {})[i] ? `<tr class="mastrow"><td colspan="3"><div class="desc small">${masteryText(a, D)}</div></td></tr>` : ""}`).join("")}
       ${D.spellAttacks.map((a, i) => `<tr><td><b>${esc(a.name)}</b> <a href="#" class="small" data-act="spAtkEdit" data-i="${i}" title="Edit">✎</a><div class="small muted">Spell${a.mode === "save" ? " · " + ABILITY_NAMES[a.save] + " save" : ""}${a.note ? " · 📝 " + esc(a.note) : ""}</div></td>
         ${a.mode === "save" ? `<td class="num" style="font-size:15px"><b>DC ${a.dc}</b><div class="small muted">${ABBR[a.save]}</div></td>` : `<td class="num big roll" style="font-size:17px" ${ATK("s" + i, "hit")}>${sgn(a.hit)}</td>`}
@@ -762,8 +770,11 @@ const ACT = {
     const dmg = { title: a.name + " damage", parts: a.parts, riders: damageRiders(c, D, a), note: a.note || "", minDie: a.gwf ? { v: 3, label: "Great Weapon Fighting" } : null };
     const adv = advantageHints(c, D);
     const ammo = a.ammoKind ? { kind: a.ammoKind, list: ammoFor(c, a.ammoKind), sel: (S.ui.ammoSel || {})[a.name] || "" } : null;
-    if (el.dataset.k === "hit") Dice.ask({ kind: "d20", title: a.name + " attack", mod: a.hit, then: dmg, suggest: adv.length ? "adv" : "", why: adv.join(" · "), ammo });
+    const gun = a.mag && el.dataset.at[0] === "w" ? { i: +el.dataset.at.slice(1), left: gunLeft(c, +el.dataset.at.slice(1), a), mag: a.mag } : null;
+    if (el.dataset.k === "hit") Dice.ask({ kind: "d20", title: a.name + " attack", mod: a.hit, then: dmg, suggest: adv.length ? "adv" : "", why: adv.join(" · "), ammo, gun });
     else { const am = ammo && ammo.list.find(x => x.special && x.name === ammo.sel); Dice.ask({ kind: "dmg", ...(am ? withAmmo(dmg, am) : dmg) }); } },
+  gunReload: (el, e) => { e?.stopPropagation(); const P = S.char.play; (P.mag ||= {})[+el.dataset.i] = 0; save(); render(); toast("Reloaded"); },
+  gunSet: (el, e) => { e?.preventDefault(); S.ui.gunSet = S.ui.gunSet === +el.dataset.i ? null : +el.dataset.i; render(); },
   wpnNew: () => { S.ui.wpnAdd = !S.ui.wpnAdd; render(); },
   wpnAdd: () => { const n = $("#addw2").value; S.char.weapons.push({ name: n, base: n, magic: +$("#addw2m").value || 0 }); S.ui.wpnAdd = false; save(); render(); toast(n + " added to your equipment"); },
   spAtkNew: () => openModal({ type: "spellAtk", i: -1, d: { spell: "", name: "", caster: derive(S.char).casters[0]?.cls || "species", mode: "atk", save: "dex", hitBonus: 0, parts: [{ f: "", type: "" }], note: "" } }),
@@ -875,6 +886,7 @@ const CHG = {
   },
   popt: el => { const o = S.ui.print; o[el.dataset.k] = el.type === "checkbox" ? el.checked : el.value; }
 };
+CHG.gunMag = el => { const w = S.char.weapons[+el.dataset.i]; if (w) w.mag = +el.value; S.ui.gunSet = null; };
 Object.assign(CHG, COMP_CHG, BUFF_CHG, FS_CHG, GEN_CHG);
 
 document.addEventListener("click", e => {
