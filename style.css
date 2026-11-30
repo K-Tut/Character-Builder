@@ -729,3 +729,7 @@ body.hasenergy main { padding-left: 46px; }
 .fxnew { display: grid; gap: 6px; background: rgba(127,127,127,.08); border-radius: 6px; padding: 6px; }
 .itemfx { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .itemfx.off .chip { opacity: .5; text-decoration: line-through; }
+
+.fxlist { max-height: 340px; overflow-y: auto; border: 1px solid var(--line, #444); border-radius: 6px; padding: 4px 6px; }
+.fxgrp { margin: 2px 0; } .fxgrp .fxgrp { margin-left: 12px; }
+.fxsum { display: block; padding: 5px 2px; text-decoration: none; color: inherit; }

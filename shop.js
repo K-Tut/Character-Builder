@@ -42,7 +42,7 @@ function ciForm() {
       <div class="row small"><label class="grow">Extra damage only sometimes <input id="ci_cdice" value="${esc(e.cond?.dice || "")}" placeholder="e.g. 1d8 radiant" style="width:140px"></label>
         <label class="grow">when… <input id="ci_cnote" value="${esc(e.cond?.note || "")}" placeholder="e.g. the target is Undead (silvered bolts)"></label>
         <label>uses per Long Rest <input id="ci_cuses" type="number" min="0" value="${+e.cond?.uses || ""}" placeholder="∞" style="width:56px"></label></div>` : ""}
-      ${isAmmoKind(e.base) ? "" : `<div class="row small"><label class="grow">Spell it can cast once per Long Rest (no slot) <input id="ci_spell" list="ci_spells" value="${esc(e.freeSpell || "")}" placeholder="e.g. Divine Smite"></label></div>
+      ${isAmmoKind(e.base) || (!e.base && !e.freeSpell) ? "" : `<div class="row small"><label class="grow">Spell it can cast once per Long Rest (no slot) <input id="ci_spell" list="ci_spells" value="${esc(e.freeSpell || "")}" placeholder="e.g. Divine Smite"></label></div>
       <datalist id="ci_spells">${(S.idx.spellList || []).filter(s => s.level > 0).slice(0, 600).map(s => `<option>${esc(s.name)}</option>`).join("")}<option>Divine Smite</option></datalist>`}
     </div>
     ${isAmmoKind(e.base) ? "" : fxEditor(e)}
