@@ -485,7 +485,16 @@ function readFeatRes() {
 }
 function mInfo() { return `<h2>${esc(S.modal.title)}</h2>${S.modal.sub ? `<p class="muted small">${esc(S.modal.sub)}</p>` : ""}<div class="desc">${S.modal.html}</div><div class="foot"><button data-act="modalClose">Close</button></div>`; }
 function mImage() { let c = S.char; const ap = (typeof buffPortrait === "function" && buffPortrait(c)) || aspectPortrait(c, derive(c)); if (ap) c = { ...c, portrait: ap }; return `${c.alt ? `<div class="buildpick">${buildNames(c).map((n, i) => `<button class="${i ? "ghost" : "on"}" ${i ? 'data-act="buildSwap"' : ""}>${i ? "⇄ " : "✓ "}${esc(n)}</button>`).join("")}</div>` : ""}
-  ${c.portrait ? `<div style="text-align:center"><img src="${c.portrait}" style="max-width:100%;max-height:${c.alt ? 70 : 78}vh;border-radius:10px"></div>` : ""}<div class="foot">${c.portrait ? `<button class="ghost" data-act="cropThumb">✂ Adjust thumbnail</button>` : ""}<button data-act="modalClose">Close</button></div>`; }
+  ${c.portrait ? `<div style="text-align:center"><img src="${c.portrait}" style="max-width:100%;max-height:${c.alt ? 58 : 64}vh;border-radius:10px"></div>` : ""}${ap ? "" : altPortraitStrip(S.char, true)}<div class="foot">${c.portrait ? `<button class="ghost" data-act="cropThumb">✂ Adjust thumbnail</button>` : ""}<button data-act="modalClose">Close</button></div>`; }
+// alternate profile pictures: c.portraitAlts [{src, crop}]; tap one to make it the current portrait
+function altPortraitStrip(c, big) {
+  if (!c.portrait) return "";
+  const alts = c.portraitAlts || [];
+  return `<div class="altstrip ${big ? "big" : ""}"><div class="small muted" style="width:100%">Profile pictures${alts.length ? " — tap one to use it" : ""} · all of them together show on the home screen</div>
+    <span class="altpic on" title="In use"><img src="${c.thumb || c.portrait}"><b>✓</b></span>
+    ${alts.map((a, i) => `<span class="altpic"><img src="${a.thumb || a.src}" data-act="altUse" data-i="${i}" title="Use this picture"><a href="#" class="altdel" data-act="altDel" data-i="${i}" title="Remove">✕</a></span>`).join("")}
+    ${alts.length < 5 ? `<button class="small ghost altadd" data-act="altAdd">＋ Add picture</button>` : ""}</div>`;
+}
 // thumbnail crop: drag the picture inside the square, zoom with the slider
 function mCrop() {
   const m = S.modal;
@@ -690,6 +699,12 @@ const ACT = {
   cropSave: async () => { const m = S.modal, g = cropGeom(m); const crop = { cx: (CROP_V / 2 - g.ox) / g.dw, cy: (CROP_V / 2 - g.oy) / g.dh, z: m.z };
     S.char.thumbCrop = crop; S.char.thumb = await makeThumb(S.char.portrait, crop); S.modal = null; save(); render(); renderModal(); toast("Thumbnail saved"); },
   viewPortrait: () => openModal({ type: "image" }),
+  altAdd: () => pickImage(async big => { const c = S.char, crop = { cx: 0.5, cy: 0.3, z: 1 }; (c.portraitAlts ||= []).push({ src: big, crop, thumb: await makeThumb(big, crop) }); save(); render(); renderModal(); toast("Picture added — tap it to use it"); }),
+  altUse: el => { const c = S.char, i = +el.dataset.i, a = c.portraitAlts[i]; if (!a) return;
+    c.portraitAlts[i] = { src: c.portrait, crop: c.thumbCrop || { cx: 0.5, cy: 0.3, z: 1 }, thumb: c.thumb };
+    c.portrait = a.src; c.thumbCrop = a.crop || { cx: 0.5, cy: 0.3, z: 1 }; c.thumb = a.thumb || c.thumb; save(); render(); renderModal();
+    if (!a.thumb) makeThumb(c.portrait, c.thumbCrop).then(t => { c.thumb = t; save(); render(); }); },
+  altDel: (el, e) => { e.preventDefault(); const c = S.char; if (!confirm("Remove this picture?")) return; c.portraitAlts.splice(+el.dataset.i, 1); save(); render(); renderModal(); },
   kidUse: (el, e) => { e?.stopPropagation(); const c = S.char, D = derive(c), r = D.resources.find(x => x.key === el.dataset.k); if (!r) return;
     const k = resChildren(r, D, D.features).find(x => x.name === el.dataset.n); if (!k?.cost) return;
     const used = +c.play.used[r.key] || 0; if (r.max - used < k.cost) return toast("Not enough " + r.name);

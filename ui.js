@@ -1,4 +1,4 @@
-const APP_VERSION = "2026-12-01a";
+const APP_VERSION = "2026-12-01b";
 "use strict";
 /* ============ UI: state, binding, home, builder ============ */
 
@@ -150,7 +150,7 @@ function fitHeroName() {
 window.addEventListener("resize", () => { if (S.view === "sheet") fitHeroName(); });
 // ---------- HOME ----------
 const charCard = c => `<div class="card charcard" data-act="open" data-id="${esc(c.id)}">
-      ${c.thumb ? `<img src="${c.thumb}">` : `<div class="ph">🛡</div>`}
+      ${c.thumb ? ((c.alts || []).length ? `<span class="ccthumb">${portraitCollage({ portrait: c.thumb, alts: c.alts }, "")}</span>` : `<img src="${c.thumb}">`) : `<div class="ph">🛡</div>`}
       <div class="grow"><b>${esc(c.name)}</b><div class="muted small">${esc(c.summary || "")}</div></div>
     </div>`;
 function homeMode() { try { return localStorage.getItem("homeMode") || "list"; } catch (e) { return "list"; } }
@@ -162,17 +162,25 @@ function renderCharCards() {
   const cards = list.map(c => {
     const head = c.cls !== last ? `<div class="ccdiv"><span>${esc(c.cls || "No class yet")}</span></div>` : ""; last = c.cls;
     const img = c.portrait || c.thumb;
-    return `${head}<div class="ccard" data-act="open" data-id="${esc(c.id)}">${img ? `<img src="${img}" alt="" loading="lazy">` : `<div class="ccph">🛡</div>`}
+    return `${head}<div class="ccard" data-act="open" data-id="${esc(c.id)}">${img ? portraitCollage(c.portrait ? c : { portrait: img }, "") : `<div class="ccph">🛡</div>`}
       <div class="ccinfo"><b>${esc(c.name || "Unnamed")}</b><span>${esc([c.cls ? c.cls + (c.multi ? " +" : "") : "", c.sub].filter(Boolean).join(" · ") || "—")}</span><small>Level ${c.lvl}${c.group ? " · " + esc(c.group) : ""}</small></div></div>`;
   }).join("");
   return `<div class="ccwrap"><button class="ghost ccnav prev" data-act="ccScroll" data-d="-1" aria-label="Back">‹</button><div class="cctrack" id="cctrack">${cards}</div><button class="ghost ccnav next" data-act="ccScroll" data-d="1" aria-label="Forward">›</button></div>`;
+}
+// all profile pictures of a character as one picture: 1 = normal, 2 = split diagonally, 3–4 = collage
+function portraitCollage(c, fallback) {
+  const imgs = [c.portrait, ...(c.alts || [])].filter(Boolean).slice(0, 4);
+  if (!imgs.length) return fallback;
+  if (imgs.length === 1) return `<img src="${imgs[0]}" alt="" loading="lazy">`;
+  if (imgs.length === 2) return `<div class="collage split"><img src="${imgs[0]}" alt="" loading="lazy"><span class="halfwrap"><img src="${imgs[1]}" alt="" loading="lazy" class="half"></span></div>`;
+  return `<div class="collage n${imgs.length}">${imgs.map(s => `<img src="${s}" alt="" loading="lazy">`).join("")}</div>`;
 }
 function sortedByClass() { return S.chars.slice().sort((a, b) => (a.cls ? 0 : 1) - (b.cls ? 0 : 1) || (a.cls || "").localeCompare(b.cls || "") || (a.name || "").localeCompare(b.name || "")); }
 // tile view: three pictures per row, name top left, class bottom centre
 function renderCharTiles() {
   if (!S.chars.length) return `<p class="muted">No characters yet — create one!</p>`;
   return `<div class="ctiles">${sortedByClass().map(c => { const img = c.portrait || c.thumb;
-    return `<div class="ctwrap" data-act="open" data-id="${esc(c.id)}" title="${esc(c.name || "")}"><div class="ctile">${img ? `<img src="${img}" alt="" loading="lazy">` : `<div class="ccph">🛡</div>`}
+    return `<div class="ctwrap" data-act="open" data-id="${esc(c.id)}" title="${esc(c.name || "")}"><div class="ctile">${img ? portraitCollage(c.portrait ? c : { portrait: img }, "") : `<div class="ccph">🛡</div>`}
       <span class="ctcls ctname">${esc(c.name || "")}</span><span class="ctcls">${esc(c.cls ? c.cls + (c.multi ? " +" : "") : "—")} · ${c.lvl}</span></div></div>`; }).join("")}</div>`;
 }
 function openGroups() { try { return JSON.parse(localStorage.getItem("openGroups") || "[]"); } catch (e) { return []; } }
@@ -288,6 +296,7 @@ function bBasics(c, D) {
     <div class="row"><button data-act="img" data-k="portrait">Upload portrait</button>${c.portrait ? `<button class="ghost" data-act="cropThumb">✂ Adjust thumbnail</button><button class="ghost" data-act="imgdel" data-k="portrait">Remove</button>` : ""}
       ${c.thumb ? `<span class="small muted">Thumbnail:</span><img src="${c.thumb}" style="width:48px;height:48px;border-radius:8px;object-fit:cover">` : ""}</div>
     <p class="small muted">Shown on the sheet and on page 1 of the PDF. A tall image (2:3) fits best.</p>
+    ${altPortraitStrip(c)}
     ${aspectImgEditor(c, D)}
   </div></div>
   <div class="card"><h3>Delete character</h3><div class="row"><span class="small muted">Removes this character on all synced devices. Tip: use Export .json on the Print/PDF page first if you want a backup.</span><button class="danger right" data-act="deleteChar">🗑 Delete ${esc(c.name)}</button></div></div>`;

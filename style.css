@@ -737,3 +737,21 @@ body.hasenergy main { padding-left: 46px; }
 .wizmode { margin-bottom: 6px; } .wizmode button { flex: 1; }
 .lubook { max-height: 300px; overflow-y: auto; border: 1px solid var(--line, #444); border-radius: 6px; padding: 4px 6px; margin-top: 4px; }
 .lubrow { display: block; padding: 4px 0; border-bottom: 1px dashed rgba(127,127,127,.25); }
+
+.collage { width: 100%; height: 100%; position: relative; display: grid; gap: 2px; background: var(--line, #333); }
+.collage img { width: 100%; height: 100%; object-fit: cover; object-position: center top; display: block; min-height: 0; }
+.collage.split { display: block; }
+.collage.split img { position: absolute; inset: 0; }
+.collage.split img.half { clip-path: polygon(58% 0, 100% 0, 100% 100%, 42% 100%); }
+.collage .halfwrap { position: absolute; inset: 0; filter: drop-shadow(-2px 0 0 rgba(255,255,255,.75)); }
+.collage.n3 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; } .collage.n3 img:first-child { grid-row: span 2; }
+.collage.n4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.altstrip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 4px; }
+.altpic { position: relative; display: inline-block; }
+.altpic img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 2px solid transparent; cursor: pointer; display: block; }
+.altstrip.big .altpic img { width: 64px; height: 64px; }
+.altpic.on img { border-color: var(--accent); cursor: default; }
+.altpic.on b { position: absolute; right: 3px; bottom: 2px; background: var(--accent); color: #fff; border-radius: 50%; width: 18px; height: 18px; font-size: 12px; display: grid; place-items: center; }
+.altdel { position: absolute; top: -6px; right: -6px; background: var(--card, #222); border-radius: 50%; width: 20px; height: 20px; display: grid; place-items: center; font-size: 12px; text-decoration: none; border: 1px solid var(--line); }
+.charcard .ccthumb { width: 64px; height: 64px; border-radius: 8px; overflow: hidden; flex: none; display: block; }
+.charcard .ccthumb img { width: 100%; height: 100%; border-radius: 0; }

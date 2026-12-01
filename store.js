@@ -42,7 +42,7 @@ function mainClass(c) {
 }
 async function storeListChars() {
   const all = await DB.allChars();
-  return all.sort((a, b) => (b._updated || 0) - (a._updated || 0)).map(c => ({ id: c.id, name: c.name, summary: c._summary || "", thumb: c.thumb || "", group: c.group || "", portrait: c.portrait || "", ...mainClass(c) }));
+  return all.sort((a, b) => (b._updated || 0) - (a._updated || 0)).map(c => ({ id: c.id, name: c.name, summary: c._summary || "", thumb: c.thumb || "", group: c.group || "", portrait: c.portrait || "", alts: (c.portraitAlts || []).map(a => a.src).filter(Boolean), ...mainClass(c) }));
 }
 async function storeDeleteChar(id) {
   await DB.delChar(id);
