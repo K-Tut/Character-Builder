@@ -328,6 +328,8 @@ function sheetSpells(c, D) {
   const add = (name, src, always, lvlHint) => { const si = spellInfo(name); const l = si?.level ?? lvlHint ?? "?"; (groups[l] ||= []).push({ name, src, always, si }); };
   D.alwaysSpells.forEach(s => add(s.name, s.src, true));
   c.spells.forEach(s => add(s.name, s.cls === "other" ? "Other" : CLASSES[s.cls]?.name || s.cls, false, s.level));
+  // wizard: Ritual spells in the spellbook can be cast as rituals without being prepared
+  if (D.cls.wizard) (c.spellbook || []).forEach(s => { if (spellInfo(s.name)?.ritual && !c.spells.some(x => x.cls === "wizard" && norm(x.name) === norm(s.name)) && !D.alwaysSpells.some(x => norm(x.name) === norm(s.name))) add(s.name, "📕 Ritual only", false, s.level); });
   let h = D.casters.map(cs => `<span class="chip acc roll${D.buffed?.dc ? " buffed" : ""}" ${R(cs.name + " spell attack", cs.atk)}>${cs.name}: DC ${cs.dc} · Atk ${sgn(cs.atk)} 🎲</span>`).join("")
     + (D.speciesCast && D.alwaysSpells.some(s => s.cls === "species") ? `<span class="chip acc roll" ${R(D.speciesCast.name + " spell attack", D.speciesCast.atk)}>${esc(D.speciesCast.name)} spells: DC ${D.speciesCast.dc} · Atk ${sgn(D.speciesCast.atk)} (${ABBR[D.speciesCast.ability]}) 🎲</span>` : "") + `<button class="small ghost" data-act="goSpells" style="margin-left:6px">Change spells</button>`;
   h += (D.featCasters || []).map(fc => `<span class="chip acc roll" ${R(fc.name + " spell attack", fc.atk)}>${esc(fc.name)}: DC ${fc.dc} · Atk ${sgn(fc.atk)} (${ABBR[fc.ability]}) 🎲</span>`).join("");
@@ -444,6 +446,7 @@ function mLevelUp() {
   // spells
   const cs = D.casters.find(x => x.cls === lv.cls), ocs = old.casters.find(x => x.cls === lv.cls);
   if (cs) h += `<div class="lvl"><b>Spellcasting:</b> cantrips ${ocs ? ocs.cantrips + " → " : ""}${cs.cantrips}, prepared spells ${ocs ? ocs.prepared + " → " : ""}${cs.prepared}, max spell level ${cs.maxLvl}. <span class="muted small">Pick spells afterwards in Build → Spells.</span></div>`;
+  if (lv.cls === "wizard") h += bookLevelUp(D, d);
   if (D.slots.join() !== old.slots.join()) h += `<p class="small">Spell slots: ${D.slots.map((n, j) => `L${j + 1}×${n}`).join(", ")}</p>`;
   const missing = [];
   if (feats.includes("@sub") && !d.subclasses[lv.cls]) missing.push("subclass");
@@ -569,6 +572,7 @@ function lrPrepUI(D) {
     const mine = c.spells.filter(s => s.cls === cs.cls), nC = mine.filter(s => (spellInfo(s.name)?.level ?? s.level) === 0).length, nP = mine.length - nC;
     return `<div style="margin:6px 0"><div class="row"><b>${esc(cs.name)}</b><span class="chip ${nP > cs.prepared ? "warn" : nP === cs.prepared ? "acc" : ""}">Prepared ${nP} / ${cs.prepared}</span>
       <button class="small ${open === cs.cls ? "" : "ghost"}" data-act="lrPrepOpen" data-k="${cs.cls}">📖 ${open === cs.cls ? "Done" : "Change prepared spells"}</button></div>
+      ${open === cs.cls && BOOK_CLASSES.includes(cs.cls) ? `<p class="small muted" style="margin:4px 0">Choose from the ${(c.spellbook || []).length} spells in your spellbook.</p>` : ""}
       ${open === cs.cls ? `<p class="small" style="margin:6px 0">${mine.filter(s => (spellInfo(s.name)?.level ?? s.level) > 0).map(s => `<span class="chip acc">${esc(s.name)}</span>`).join("") || '<span class="muted">none prepared</span>'}</p>
         <input id="spq" placeholder="Search spells…" value="${esc(S.ui.spq || "")}" data-act-input="spq" style="width:100%;margin:4px 0">
         <div id="splist" class="lrprep">${spellList(c, D, cs.cls, cs)}</div>` : ""}</div>`; }).join("") + `</div>`;

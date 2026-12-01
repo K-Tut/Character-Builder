@@ -2,7 +2,7 @@
 /* ============ Alternative build (max. 2 builds per character) ============
    The character keeps one active build in its normal fields; the other one waits in c.alt = {name, data}.
    Switching swaps the build fields. Name, picture, story, notes, items and coins are shared by both builds. */
-const BUILD_KEYS = ["species", "speciesFeat", "background", "bgFeat", "abilMethod", "pbLow", "base", "levels", "subclasses", "pools", "spells", "skillAbil", "optChoices",
+const BUILD_KEYS = ["species", "speciesFeat", "background", "bgFeat", "abilMethod", "pbLow", "base", "levels", "subclasses", "pools", "spells", "spellbook", "skillAbil", "optChoices",
   "languages", "langExtra", "otherProfs", "armor", "shield", "armorSrc", "shieldSrc", "acBonus", "initBonus", "speedBonus", "hpBonus", "hitBonus", "weapons",
   "custom", "featureMeta", "featRes", "resMax", "freeCasts", "extraFeats", "spellPoints", "comps", "ownComps", "spellAttacks", "homebrewSpells", "resist",
   "resistFrom", "fightingStyleExtra", "bonusFeats", "startGold", "startEquip", "play"];

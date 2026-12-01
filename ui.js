@@ -1,4 +1,4 @@
-const APP_VERSION = "2026-11-30e";
+const APP_VERSION = "2026-12-01a";
 "use strict";
 /* ============ UI: state, binding, home, builder ============ */
 
@@ -616,14 +616,16 @@ function bSpells(c, D) {
   let h = `<div class="card"><div class="subtabs">${tabs.map(([k, l]) => `<button class="${cur === k ? "on" : ""}" data-act="spTab" data-k="${k}">${l}</button>`).join("")}</div>`;
   const cs = D.casters.find(x => x.cls === cur);
   const mine = c.spells.filter(s => s.cls === cur);
-  if (cs) {
+  if (cs && BOOK_CLASSES.includes(cs.cls)) h += bookTabs(c, D, cs);
+  else if (cs) {
     const nC = mine.filter(s => (spellInfo(s.name)?.level ?? s.level) === 0).length, nP = mine.length - nC;
     h += `<div class="row"><span class="chip ${nC > cs.cantrips ? "acc" : ""}">Cantrips ${nC} / ${cs.cantrips}</span><span class="chip ${nP > cs.prepared ? "acc" : ""}">Prepared spells ${nP} / ${cs.prepared}</span>
       <span class="chip">Max spell level ${cs.maxLvl}</span><span class="chip">Save DC ${cs.dc} · Attack ${sgn(cs.atk)} (${ABILITY_NAMES[cs.ability]})</span></div>`;
   } else h += `<p class="small muted">Spells from feats (Magic Initiate, Fey Touched…), items or other sources. Pick from any list.</p>`;
   const always = D.alwaysSpells.filter(s => s.cls === cur || (cur === "other" && (s.cls === "species" || s.cls === "feat")));
   if (always.length) h += `<p><b>Always prepared:</b> ${always.map(s => `<span class="chip">${esc(s.name)}</span>`).join("")}</p>`;
-  h += `<p><b>Chosen:</b> ${mine.map(s => `<span class="chip acc">${esc(s.name)} <a href="#" data-act="spellDel" data-n="${esc(s.name)}" data-c="${cur}">✕</a></span>`).join("") || '<span class="muted">none</span>'}</p>`;
+  if (cs && BOOK_CLASSES.includes(cs.cls) && wizBookMode(cs)) h += `<p><b>In your spellbook:</b> ${(c.spellbook || []).slice().sort((a, b) => bookLevel(a) - bookLevel(b) || a.name.localeCompare(b.name)).map(s => `<span class="chip acc">${esc(s.name)} <a href="#" data-act="bookDel" data-n="${esc(s.name)}">✕</a></span>`).join("") || '<span class="muted">empty</span>'}</p>`;
+  else h += `<p><b>${cs && BOOK_CLASSES.includes(cs.cls) ? "Prepared" : "Chosen"}:</b> ${mine.map(s => `<span class="chip acc">${esc(s.name)} <a href="#" data-act="spellDel" data-n="${esc(s.name)}" data-c="${cur}">✕</a></span>`).join("") || '<span class="muted">none</span>'}</p>`;
   const schools = [...new Set(S.idx.spellList.map(s => s.school).filter(Boolean))].sort(), fsch = S.ui.spSchools || [];
   const lists = [...new Set(S.idx.spellList.flatMap(s => s.classes))].filter(x => CLASSES[x] || /^[a-z]+$/.test(x)).sort();
   const classFilter = cur === "other" || S.ui.spAll;
@@ -647,6 +649,7 @@ function spellList(c, D, cur, cs) {
   if ((cur === "other" || S.ui.spAll) && S.ui.spClass) list = list.filter(s => s.classes.includes(S.ui.spClass));
   if ((S.ui.spSchools || []).length) list = list.filter(s => S.ui.spSchools.includes(s.school));
   if (S.modal?.type === "longRest") list = list.filter(s => s.level > 0);   // cantrips change only on level-up
+  list = bookFilter(c, cs, list);   // wizard: prepare only from the spellbook
   const nLegacy = list.filter(s => s.legacy).length;
   if (S.ui.spLegacy === false) list = list.filter(s => !s.legacy);
   // casting time, damage type and range filters (options come from the spells still in the list)
@@ -662,11 +665,11 @@ function spellList(c, D, cur, cs) {
   if (FT) list = list.filter(s => FT === "rit" ? s.ritual : FT === "conc" ? s.conc : actKind("", s.time) === FT);
   if (FD) list = list.filter(s => spellDmgTypes(s).includes(FD));
   if (FR) list = list.filter(s => rangeKey(s.range) === FR);
-  const chosen = new Set(c.spells.filter(s => s.cls === cur).map(s => s.name));
+  const bookMode = wizBookMode(cs), chosen = new Set(bookMode ? (c.spellbook || []).map(s => s.name) : c.spells.filter(s => s.cls === cur).map(s => s.name));
   if (!list.length) return filt + '<p class="muted small">No spells match these filters.</p>';
   const groups = {}; list.slice(0, 400).forEach(s => (groups[s.level] ||= []).push(s));
   return filt + Object.entries(groups).map(([lv, ss]) => `<h4 style="margin:10px 0 4px">${+lv ? "Level " + lv : "Cantrips"}</h4>` + ss.map(s => `
-    <div class="spell"><div class="h"><input type="checkbox" data-act="spellToggle" data-n="${esc(s.name)}" data-l="${s.level}" data-c="${cur}" ${chosen.has(s.name) ? "checked" : ""}>
+    <div class="spell"><div class="h"><input type="checkbox" data-act="${bookMode ? "bookToggle" : "spellToggle"}" data-n="${esc(s.name)}" data-l="${s.level}" data-c="${cur}" ${chosen.has(s.name) ? "checked" : ""}>
     <b data-act="toggleOpen" style="flex:1">${esc(s.name)}</b>${s.custom ? '<span class="tag own">★ own</span>' : ""}${s.legacy && s.source ? `<span class="tag" title="${esc(s.source)} (2014 rules)">${esc(s.source.replace(/:.*$/, "").replace(/^(Xanathar|Tasha|Fizban)'?s.*$/, "$1's"))}</span>` : ""}<span class="tag">${esc(s.school)}</span>${s.conc ? '<span class="tag">C</span>' : ""}${s.ritual ? '<span class="tag">R</span>' : ""}<span class="muted small">${esc(s.time)}</span></div>
     <div class="body hidden"><div class="meta">${esc([s.time && "Casting time: " + s.time, s.range && "Range: " + s.range, s.comp && "Components: " + s.comp, s.dur && "Duration: " + s.dur].filter(Boolean).join(" · "))}</div><div class="desc">${para(s.text)}</div>
     <div class="row" style="margin-top:6px"><button class="small ghost" data-act="spCopy" data-n="${esc(s.name)}">⧉ Copy &amp; edit as my own spell</button>${s.custom ? `<button class="small ghost" data-act="spEdit" data-n="${esc(s.name)}">✎ Edit</button>` : ""}</div></div></div>`).join("")).join("");

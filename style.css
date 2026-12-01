@@ -733,3 +733,7 @@ body.hasenergy main { padding-left: 46px; }
 .fxlist { max-height: 340px; overflow-y: auto; border: 1px solid var(--line, #444); border-radius: 6px; padding: 4px 6px; }
 .fxgrp { margin: 2px 0; } .fxgrp .fxgrp { margin-left: 12px; }
 .fxsum { display: block; padding: 5px 2px; text-decoration: none; color: inherit; }
+
+.wizmode { margin-bottom: 6px; } .wizmode button { flex: 1; }
+.lubook { max-height: 300px; overflow-y: auto; border: 1px solid var(--line, #444); border-radius: 6px; padding: 4px 6px; margin-top: 4px; }
+.lubrow { display: block; padding: 4px 0; border-bottom: 1px dashed rgba(127,127,127,.25); }

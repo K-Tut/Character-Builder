@@ -547,6 +547,7 @@ function derive(c) {
 
   if (typeof applyBuffsSelf === "function") applyBuffsSelf(c, D);
   D.features = collectFeatures(c, D);
+  if (typeof bookMigrate === "function") bookMigrate(c, D);
   D.summary = summary(c, D);
   return D;
 }
