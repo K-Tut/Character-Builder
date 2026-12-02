@@ -144,6 +144,7 @@ function damageRiders(c, D, a) {
   SMITES.forEach(([name, lvl, n, s, per, type]) => { const own = W && norm(a.freeSpell || "") === norm(name);
     if ((melee || own) && (own || hasSpell(c, D, name) || (name === "Divine Smite" && (D.cls.paladin || 0) >= 2))) out.push({ name, spell: true, lvl, n, s, per, type, freeKey: D.freeCast[norm(name)] }); });
   if (melee && inv.includes("Eldritch Smite") && D.pact) out.push({ name: "Eldritch Smite", spell: true, pactOnly: true, lvl: 1, n: 2, s: 8, per: 1, type: "force", note: "target can be knocked Prone" });
+  if (W && D.subs.ranger === CLASSES.ranger.subclasses.winterwalker && (D.cls.ranger || 0) >= 3) out.push({ name: "Polar Strikes", n: 1, s: D.cls.ranger >= 11 ? 6 : 4, type: wwType(D).toLowerCase(), note: "once per turn on a weapon hit" });
   if (W && D.resources.some(r => r.key === "dreadful")) out.push({ name: "Dreadful Strike", n: 2, s: (D.cls.ranger || 0) >= 11 ? 8 : 6, type: "psychic", res: "dreadful", note: "Dread Ambusher · once per turn" });
   if (melee && (D.cls.paladin || 0) >= 11) out.push({ name: "Radiant Strikes", n: 1, s: 8, type: "radiant", auto: true });
   if (W && hasSpell(c, D, "Divine Favor")) out.push({ name: "Divine Favor", n: 1, s: 4, type: "radiant", note: "while the spell lasts" });

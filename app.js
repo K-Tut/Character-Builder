@@ -223,6 +223,8 @@ function derive(c) {
   // subclass + per-class info
   D.subs = {};
   for (const k in D.cls) { const sk = c.subclasses[k]; if (sk && CLASSES[k].subclasses[sk]) D.subs[k] = CLASSES[k].subclasses[sk]; }
+  // Winter Walker: climate defaults to Polar (the official version)
+  if (c.subclasses.ranger === "winterwalker" && !(c.pools?.wwClimate || []).length) (c.pools ||= {}).wwClimate = ["Polar"];
 
   // pools (max counts)
   D.pools = {};

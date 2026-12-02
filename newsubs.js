@@ -94,8 +94,7 @@ const NEW_SUBCLASSES = {
   },
   ranger: {
     winterwalker: { name: "Winter Walker", src: "Heroes of Faerûn", features: { 3: ["Frigid Explorer", "Hunter's Rime", "Winter Walker Spells"], 7: ["Fortifying Soul"], 11: ["Chilling Retribution"], 15: ["Frozen Haunt"] },
-      spells: { 3: ["Ice Knife"], 5: ["Hold Person"], 9: ["Remove Curse"], 13: ["Ice Storm"], 17: ["Cone of Cold"] }, resist: ["Cold"],
-      notes: { "Frigid Explorer": l => "Polar Strikes +" + (l >= 11 ? "1d6" : "1d4") + " Cold" },
+      notes: { "Frigid Explorer": (l, D) => "Polar Strikes +" + (l >= 11 ? "1d6" : "1d4") + " " + wwType(D) },
       resources: [{ key: "fortify", name: "Fortifying Soul", feature: "Fortifying Soul", reset: "LR", n: step({ 7: 1 }) },
         { key: "chilling", name: "Chilling Retribution", feature: "Chilling Retribution", reset: "LR", n: (l, c) => l >= 11 ? Math.max(1, c.mod.wis) : 0 },
         { key: "haunt", name: "Frozen Haunt", feature: "Frozen Haunt", reset: "LR", note: "or spend a level 4+ slot", n: step({ 15: 1 }) }] },
@@ -185,6 +184,25 @@ Object.assign(CLASSES.druid.subclasses.land, {
       "Temperate": { 3: ["Misty Step", "Shocking Grasp", "Sleep"], 5: ["Lightning Bolt"], 7: ["Freedom of Movement"], 9: ["Tree Stride"] },
       "Tropical": { 3: ["Acid Splash", "Ray of Sickness", "Web"], 5: ["Stinking Cloud"], 7: ["Polymorph"], 9: ["Insect Plague"] } },
     resist: { "Arid": ["Fire"], "Polar": ["Cold"], "Temperate": ["Lightning"], "Tropical": ["Poison"] }, resistFrom: 10 }]
+});
+
+// Winter Walker (house rule): like Circle of the Land, pick a climate after each Long Rest — it changes the damage type
+// of the subclass (Polar Strikes, Biting Cold, Frost Resistance, Frozen Haunt) and the subclass spells. Polar = the official version.
+const WW_TYPE = { "Arid": "Fire", "Polar": "Cold", "Temperate": "Lightning", "Tropical": "Poison" };
+function wwType(D) { const ch = CLASSES.ranger.subclasses.winterwalker.choices[0]; return WW_TYPE[subChoice(D.c, ch)] || "Cold"; }
+Object.assign(CLASSES.ranger.subclasses.winterwalker, {
+  choices: [{ key: "wwClimate", label: "Climate", from: 3, reset: "LR", options: ["Arid", "Polar", "Temperate", "Tropical"],
+    spells: {
+      "Arid": { 3: ["Burning Hands"], 5: ["Aganazzar's Scorcher"], 9: ["Flame Arrows"], 13: ["Wall of Fire"], 17: ["Flame Strike"] },
+      "Polar": { 3: ["Ice Knife"], 5: ["Hold Person"], 9: ["Remove Curse"], 13: ["Ice Storm"], 17: ["Cone of Cold"] },
+      "Temperate": { 3: ["Witch Bolt"], 5: ["Misty Step"], 9: ["Lightning Arrow"], 13: ["Storm Sphere"], 17: ["Destructive Wave"] },
+      "Tropical": { 3: ["Ray of Sickness"], 5: ["Melf's Acid Arrow"], 9: ["Stinking Cloud"], 13: ["Vitriolic Sphere"], 17: ["Cloudkill"] } },
+    resist: { "Arid": ["Fire"], "Polar": ["Cold"], "Temperate": ["Lightning"], "Tropical": ["Poison"] }, resistFrom: 3,
+    desc: {
+      "Arid": "Fire instead of Cold: Polar Strikes deal Fire, Biting Cold ignores Fire Resistance, you resist Fire, Frozen Haunt becomes a form of embers (Fire immunity, Fire damage).",
+      "Polar": "The official Winter Walker: everything is Cold.",
+      "Temperate": "Lightning instead of Cold: Polar Strikes deal Lightning, Biting Cold ignores Lightning Resistance, you resist Lightning, Frozen Haunt becomes a crackling storm form (Lightning immunity, Lightning damage).",
+      "Tropical": "Poison instead of Cold: Polar Strikes deal Poison, Biting Cold ignores Poison Resistance, you resist Poison, Frozen Haunt becomes a toxic mist form (Poison immunity, Poison damage)." } }]
 });
 
 // Lunar Sorcery: the lunar phase is picked again after each Long Rest (2014 rules adapted: level-1 spells come at level 3)
