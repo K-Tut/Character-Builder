@@ -58,9 +58,6 @@ const FX = {
     this.shake();
   },
   force(box) { box.innerHTML = `<span class="ring"></span><span class="ring" style="animation-delay:.15s"></span><div class="fglow"></div>`; },
-  psychic(box) { box.innerHTML = `<div class="pedge"></div><span class="pring"></span><span class="pring" style="animation-delay:.25s"></span><span class="pring" style="animation-delay:.5s"></span>`; },
-  // ---- weapons ----
-  slashing(box) { box.innerHTML = `<span class="slash"></span><span class="slash two"></span>`; },
-  piercing(box) { box.innerHTML = `<span class="pierce"></span>`; },
-  bludgeoning(box) { box.innerHTML = `<span class="impact"></span>`; this.shake(); }
+  psychic(box) { box.innerHTML = `<div class="pedge"></div><span class="pring"></span><span class="pring" style="animation-delay:.25s"></span><span class="pring" style="animation-delay:.5s"></span>`; }
+  // weapon types (slashing, piercing, bludgeoning) have no effect on purpose
 };
