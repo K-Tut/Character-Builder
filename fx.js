@@ -57,7 +57,8 @@ const FX = {
     box.innerHTML = `<span class="wave"></span><span class="wave" style="animation-delay:.18s"></span><span class="wave" style="animation-delay:.36s"></span>`;
     this.shake();
   },
-  force(box) { box.innerHTML = `<span class="ring"></span><span class="ring" style="animation-delay:.15s"></span><div class="fglow"></div>`; },
+  // force: one shockwave of distorted air travelling from the centre of the screen outwards
+  force(box) { box.innerHTML = `<div class="shock"></div><div class="shockedge"></div>`; },
   psychic(box) { box.innerHTML = `<div class="pedge"></div><span class="pring"></span><span class="pring" style="animation-delay:.25s"></span><span class="pring" style="animation-delay:.5s"></span>`; }
   // weapon types (slashing, piercing, bludgeoning) have no effect on purpose
 };

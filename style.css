@@ -654,8 +654,6 @@ body.hasenergy main { padding-left: 46px; }
 .fx-thunder .wave { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px; border-radius: 50%; border: 6px solid rgba(140,160,255,.75); box-shadow: 0 0 30px rgba(120,140,255,.6), inset 0 0 30px rgba(120,140,255,.4); opacity: 0; animation: wave 1.1s ease-out forwards; }
 @keyframes wave { 0% { opacity: 1; transform: scale(.2); } 100% { opacity: 0; transform: scale(30); border-width: 1px; } }
 /* force */
-.fx-force .ring { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px; border-radius: 50%; border: 4px solid #b07cff; box-shadow: 0 0 24px #8a4dff, inset 0 0 24px #8a4dff; opacity: 0; animation: wave 1s ease-out forwards; }
-.fx-force .fglow { position: absolute; inset: 0; box-shadow: inset 0 0 80px 20px rgba(130,70,255,.55); animation: heat 1.8s ease-out forwards; }
 /* psychic */
 .fx-psychic .pedge { position: absolute; inset: 0; box-shadow: inset 0 0 100px 30px rgba(220,60,170,.6); animation: pedge 2.2s ease-in-out forwards; }
 @keyframes pedge { 0%,100% { opacity: 0; } 20%,60% { opacity: 1; filter: hue-rotate(0); } 40% { opacity: .6; filter: hue-rotate(40deg); } }
@@ -755,3 +753,12 @@ body.hasenergy main { padding-left: 46px; }
 .altdel { position: absolute; top: -6px; right: -6px; background: var(--card, #222); border-radius: 50%; width: 20px; height: 20px; display: grid; place-items: center; font-size: 12px; text-decoration: none; border: 1px solid var(--line); }
 .charcard .ccthumb { width: 64px; height: 64px; border-radius: 8px; overflow: hidden; flex: none; display: block; }
 .charcard .ccthumb img { width: 100%; height: 100%; border-radius: 0; }
+
+/* force: a single ring of distortion (blur / lens shimmer) expanding from the centre */
+@property --r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.fx-force .shock, .fx-force .shockedge { position: absolute; inset: 0; --r: 0px; animation: fxshock 1.3s cubic-bezier(.3,.5,.45,1) forwards; }
+.fx-force .shock { backdrop-filter: blur(4px) brightness(1.2) saturate(1.6) contrast(1.15) hue-rotate(-12deg); -webkit-backdrop-filter: blur(4px) brightness(1.2) saturate(1.6) contrast(1.15);
+  --m: radial-gradient(circle at 50% 50%, transparent calc(var(--r) - 46px), #000 calc(var(--r) - 18px), #000 calc(var(--r) - 4px), transparent calc(var(--r) + 10px));
+  -webkit-mask: var(--m); mask: var(--m); }
+.fx-force .shockedge { background: radial-gradient(circle at 50% 50%, transparent calc(var(--r) - 3px), rgba(235,225,255,.55) calc(var(--r) - 1px), rgba(190,160,255,.25) calc(var(--r) + 3px), transparent calc(var(--r) + 8px)); }
+@keyframes fxshock { 0% { --r: 0px; opacity: 1; } 70% { opacity: .9; } 100% { --r: 110vmax; opacity: 0; } }
