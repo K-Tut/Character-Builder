@@ -1,4 +1,4 @@
-const APP_VERSION = "2026-12-02a";
+const APP_VERSION = "2026-12-02b";
 "use strict";
 /* ============ UI: state, binding, home, builder ============ */
 
@@ -844,7 +844,7 @@ function bEquipment(c, D) {
     ${c.weapons.map((w, i) => `<tr><td>${inp(`weapons.${i}.name`, w.name, { style: "width:120px" })}</td><td>${sel(`weapons.${i}.base`, w.base, WEAPONS.map(x => x.name))}</td>
       <td class="num">${inp(`weapons.${i}.magic`, +w.magic || 0, { type: "number", style: "width:50px" })}</td><td class="num"><b>${sgn(D.attacks[i].hit)}</b></td><td class="small">${esc(D.attacks[i].dmg)}</td>
       <td><button class="small ghost" data-act="del" data-p="weapons" data-i="${i}">✕</button></td></tr>
-      <tr><td colspan="6" class="small muted" style="border-bottom:2px solid var(--line)">${esc(D.attacks[i].props)} · ability ${sel(`weapons.${i}.abil`, w.abil || "auto", [["auto", "auto"], ...ABILITIES.map(a => [a, ABBR[a]])])} · proficient ${sel(`weapons.${i}.prof`, w.prof === true ? "y" : w.prof === false ? "n" : "", [["", "auto"], ["y", "yes"], ["n", "no"]], { attr: 'data-tri' })} · extra damage ${inp(`weapons.${i}.extra`, w.extra || "", { ph: "e.g. 1d6 fire", style: "width:110px" })}</td></tr>`).join("")}</table>
+      <tr><td colspan="6" class="small muted" style="border-bottom:2px solid var(--line)">${esc(D.attacks[i].props)} · ability ${sel(`weapons.${i}.abil`, w.abil || "auto", [["auto", "auto"], ...ABILITIES.map(a => [a, ABBR[a]])])} · proficient ${sel(`weapons.${i}.prof`, w.prof === true ? "y" : w.prof === false ? "n" : "", [["", "auto"], ["y", "yes"], ["n", "no"]], { attr: 'data-tri' })} · extra damage ${inp(`weapons.${i}.extra`, w.extra || "", { ph: "e.g. 1d6 fire", style: "width:110px" })} · <label title="Second weapon in the other hand: only the dice on damage (Two-Weapon Fighting adds the modifier back)"><input type="checkbox" data-act="wpnOff" data-i="${i}" ${w.offhand ? "checked" : ""}> off-hand (no modifier on damage)</label></td></tr>`).join("")}</table>
     <div class="row" style="margin-top:8px"><select id="addw">${WEAPONS.map(w => `<option>${w.name}</option>`).join("")}</select><button class="small" data-act="addWeapon">Add weapon</button></div>
   </div></div>
   ${startEquipCard(c, D)}

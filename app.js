@@ -517,13 +517,15 @@ function derive(c) {
     else if (base.cat === "unarmed" && hasFeat("Tavern Brawler")) { dice = "1d4"; featDmg.push("Tavern Brawler"); }
     // Dueling: +2 damage with a melee weapon in one hand (not two-handed)
     const duel = !ranged && !props.includes("two-handed") && base.cat !== "unarmed" && hasFeat("Dueling") ? 2 : 0; if (duel) featDmg.push("Dueling +2");
-    const dmod = D.mod[ab] + magic + duel;
-    const dmg = (dice === "1" && base.cat === "unarmed" && !D.cls.monk) ? `${Math.max(1, 1 + D.mod.str)} ${base.type}` : `${dice}${dmod ? sgn(dmod) : ""} ${base.type}`;
+    // off-hand (second weapon): no ability modifier on damage unless it is negative — Two-Weapon Fighting adds it back
+    const off = !!w.offhand && !hasFeat("Two-Weapon Fighting"); if (w.offhand) featDmg.push(off ? "Off-hand: no " + ABBR[ab] + " on damage" : "Off-hand + Two-Weapon Fighting");
+    const dmod = (off ? Math.min(0, D.mod[ab]) : D.mod[ab]) + magic + duel;
+    const dmg = (dice === "1" && base.cat === "unarmed" && !D.cls.monk && !off) ? `${Math.max(1, 1 + D.mod.str)} ${base.type}` : `${dice}${dmod ? sgn(dmod) : ""} ${base.type}`;
     const mastery = picked("mastery").some(m => m.startsWith(base.name + " (")) ? base.mastery : "";
     const exDice = (w.extra || "").match(/\d*d\d+(\s*[+-]\s*\d+)?/);
-    const dmgFormula = ((dice === "1" && base.cat === "unarmed" && !D.cls.monk) ? String(Math.max(1, 1 + D.mod.str)) : `${dice}${dmod ? sgn(dmod) : ""}`) + (exDice ? "+" + exDice[0].replace(/\s+/g, "") : "");
+    const dmgFormula = ((dice === "1" && base.cat === "unarmed" && !D.cls.monk && !off) ? String(Math.max(1, 1 + D.mod.str)) : `${dice}${dmod ? sgn(dmod) : ""}`) + (exDice ? "+" + exDice[0].replace(/\s+/g, "") : "");
     const dtype = dtKey(base.type), exType = dtFrom(w.extra) || dtype;
-    const parts = [{ f: (dice === "1" && base.cat === "unarmed" && !D.cls.monk) ? String(Math.max(1, 1 + D.mod.str)) : `${dice}${dmod ? sgn(dmod) : ""}`, type: dtype }];
+    const parts = [{ f: (dice === "1" && base.cat === "unarmed" && !D.cls.monk && !off) ? String(Math.max(1, 1 + D.mod.str)) : `${dice}${dmod ? sgn(dmod) : ""}`, type: dtype }];
     if (exDice) parts.push({ f: exDice[0].replace(/\s+/g, ""), type: exType });
     const gwf = !ranged && (props.includes("two-handed") || (props.includes("versatile") && !c.shield)) && (styles.includes("Great Weapon Fighting") || D.feats.some(f => f.name === "Great Weapon Fighting"));
     if (props.includes("heavy") && hasFeat("Great Weapon Master")) featDmg.push("GWM +" + D.pb);
