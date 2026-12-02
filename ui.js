@@ -1,4 +1,4 @@
-const APP_VERSION = "2026-12-02f";
+const APP_VERSION = "2026-12-02g";
 "use strict";
 /* ============ UI: state, binding, home, builder ============ */
 

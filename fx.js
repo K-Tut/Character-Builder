@@ -64,19 +64,19 @@ const FX = {
     box.innerHTML = `<div class="frost"></div>`;
     this.many(box, 22, () => `<span class="flake" style="left:${this.rnd(0, 100).toFixed(1)}%;font-size:${this.rnd(12, 26).toFixed(0)}px;animation-delay:${this.rnd(0, 1).toFixed(2)}s;--dx:${this.rnd(-40, 40).toFixed(0)}px">❄</span>`);
   },
-  // acid: glowing green spots land on the screen and eat holes into it (black underneath), fizzing at the edges
+  // acid: a splash in the middle of the screen eats a ragged hole outwards (black underneath), fizzing along the edge
   acid(box) {
     const W = innerWidth, H = innerHeight, R = (a, b) => this.rnd(a, b), id = "acidf" + Math.floor(R(0, 1e6));
-    const spots = Array.from({ length: Math.round(R(5, 8)) }, () => ({ x: R(0.08, 0.92) * W, y: R(0.1, 0.9) * H, r: R(22, 70), d: R(0, 0.6) }));
-    const fizz = spots.flatMap(s => Array.from({ length: 5 }, () => { const a = R(0, 6.28), rr = s.r * R(0.9, 1.4);
-      return `<circle class="fizz" cx="${(s.x + Math.cos(a) * rr).toFixed(0)}" cy="${(s.y + Math.sin(a) * rr).toFixed(0)}" r="${R(1.5, 4).toFixed(1)}" style="animation-delay:${(s.d + R(0.3, 1.4)).toFixed(2)}s"/>`; })).join("");
+    const x = W / 2, y = H / 2, r = Math.min(W, H) * 0.42;
+    const fizz = Array.from({ length: 26 }, (_, k) => { const a = (k / 26) * 6.283 + R(-0.1, 0.1), t = R(0.55, 1), rr = r * R(0.95, 1.18);
+      return `<circle class="fizz" cx="${(x + Math.cos(a) * rr).toFixed(0)}" cy="${(y + Math.sin(a) * rr).toFixed(0)}" r="${R(2, 5).toFixed(1)}" style="animation-delay:${(t * 2).toFixed(2)}s"/>`; }).join("");
     box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs>
-      <filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="${Math.floor(R(1, 99))}"/><feDisplacementMap in="SourceGraphic" scale="34" xChannelSelector="R" yChannelSelector="G"/></filter>
-      <filter id="${id}g" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter></defs>
-      ${spots.map(s => `<g class="spot" style="animation-delay:${s.d.toFixed(2)}s;--r:${s.r.toFixed(0)}px" filter="url(#${id})">
-        <circle class="rim" cx="${s.x.toFixed(0)}" cy="${s.y.toFixed(0)}" r="${(s.r + 7).toFixed(0)}" filter="url(#${id}g)" style="animation-delay:${s.d.toFixed(2)}s"/>
-        <circle class="burn" cx="${s.x.toFixed(0)}" cy="${s.y.toFixed(0)}" r="${(s.r + 3).toFixed(0)}" style="animation-delay:${s.d.toFixed(2)}s"/>
-        <circle class="hole" cx="${s.x.toFixed(0)}" cy="${s.y.toFixed(0)}" r="${s.r.toFixed(0)}" style="animation-delay:${s.d.toFixed(2)}s"/></g>`).join("")}${fizz}</svg>`;
+      <filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feTurbulence type="fractalNoise" baseFrequency="0.022" numOctaves="4" seed="${Math.floor(R(1, 99))}"/><feDisplacementMap in="SourceGraphic" scale="70" xChannelSelector="R" yChannelSelector="G"/></filter>
+      <filter id="${id}g" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter></defs>
+      <g class="spot" filter="url(#${id})">
+        <circle class="rim" cx="${x}" cy="${y}" r="${(r + 12).toFixed(0)}" filter="url(#${id}g)"/>
+        <circle class="burn" cx="${x}" cy="${y}" r="${(r + 5).toFixed(0)}"/>
+        <circle class="hole" cx="${x}" cy="${y}" r="${r.toFixed(0)}"/></g>${fizz}</svg>`;
   },
   poison(box) {
     box.insertAdjacentHTML("beforeend", `<div class="miasma"></div>`);
@@ -86,8 +86,35 @@ const FX = {
     box.innerHTML = `<span class="wave"></span><span class="wave" style="animation-delay:.18s"></span><span class="wave" style="animation-delay:.36s"></span>`;
     this.shake();
   },
-  // force: one shockwave of distorted air travelling from the centre of the screen outwards
-  force(box) { box.innerHTML = `<div class="shock"></div><div class="shockedge"></div>`; },
+  // force: a ripple that really bends the screen — an SVG displacement filter on the whole page, its map redrawn every frame
+  force(box) {
+    box.innerHTML = `<div class="shock"></div>`;
+    this.ripple(2900, box.firstChild);
+  },
+  ripple(ms, band0) {
+    const root = document.documentElement, W = innerWidth, H = innerHeight, cw = 140, ch = Math.round(cw * H / W);
+    let svg = document.getElementById("fxdistsvg");
+    if (!svg) { document.body.insertAdjacentHTML("beforeend", `<svg id="fxdistsvg" width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true"><filter id="fxdist" filterUnits="userSpaceOnUse" x="-50" y="-50" width="99999" height="99999" color-interpolation-filters="sRGB"><feImage id="fxdistimg" preserveAspectRatio="none" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" id="fxdistmap" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`); svg = document.getElementById("fxdistsvg"); }
+    const img = document.getElementById("fxdistimg"), map = document.getElementById("fxdistmap");
+    const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch; const g = cv.getContext("2d"), id = g.createImageData(cw, ch), px = id.data;
+    const sx = scrollX, sy = scrollY; ["x", "y"].forEach((k, n) => img.setAttribute(k, n ? sy : sx)); img.setAttribute("width", W); img.setAttribute("height", H);
+    const maxR = Math.hypot(W, H) / 2 + 80, band = 38, t0 = performance.now(), k = W / cw;
+    const frame = now => {
+      const t = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - t, 1.6), rr = e * maxR, amp = Math.min(1, t * 8) * (1 - t);
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+        const dx = (x + 0.5) * k - W / 2, dy = (y + 0.5) * k - H / 2, d = Math.hypot(dx, dy) || 1, u = (d - rr) / band;
+        const p = Math.abs(u) > 3 ? 0 : -u * Math.exp(-u * u) * 2.33, o = (y * cw + x) * 4;
+        px[o] = 128 + 127 * p * dx / d; px[o + 1] = 128 + 127 * p * dy / d; px[o + 2] = 128; px[o + 3] = 255;
+      }
+      if (band0) band0.style.setProperty("--r", rr.toFixed(0) + "px"); g.putImageData(id, 0, 0); img.setAttribute("href", cv.toDataURL()); map.setAttribute("scale", (20 * amp).toFixed(1));
+      if (t < 1) requestAnimationFrame(frame); else done();
+    };
+    // the page's own background behind the bent edges (otherwise white shows through)
+    const bg0 = root.style.backgroundColor, done = () => { root.style.filter = ""; root.style.backgroundColor = bg0; };
+    root.style.backgroundColor = getComputedStyle(document.body).backgroundColor;
+    root.style.filter = "url(#fxdist)"; requestAnimationFrame(frame);
+    setTimeout(done, ms + 400);
+  },
   psychic(box) { box.innerHTML = `<div class="pedge"></div><span class="pring"></span><span class="pring" style="animation-delay:.25s"></span><span class="pring" style="animation-delay:.5s"></span>`; }
   // weapon types (slashing, piercing, bludgeoning) have no effect on purpose
 };

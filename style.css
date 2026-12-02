@@ -744,12 +744,11 @@ body.hasenergy main { padding-left: 46px; }
 
 /* force: a single ring of distortion (blur / lens shimmer) expanding from the centre */
 @property --r { syntax: "<length>"; inherits: false; initial-value: 0px; }
-.fx-force .shock, .fx-force .shockedge { position: absolute; inset: 0; --r: 0px; animation: fxshock 2.9s cubic-bezier(.2,.3,.6,1) forwards; }
-.fx-force .shock { backdrop-filter: blur(4px) brightness(1.2) saturate(1.6) contrast(1.15) hue-rotate(-12deg); -webkit-backdrop-filter: blur(4px) brightness(1.2) saturate(1.6) contrast(1.15);
+.fx-force .shock { position: absolute; inset: 0; animation: fxshockfade 2.9s linear forwards; }
+.fx-force .shock { backdrop-filter: blur(1.2px) brightness(1.08); -webkit-backdrop-filter: blur(1.2px) brightness(1.08);
   --m: radial-gradient(circle at 50% 50%, transparent calc(var(--r) - 46px), #000 calc(var(--r) - 18px), #000 calc(var(--r) - 4px), transparent calc(var(--r) + 10px));
   -webkit-mask: var(--m); mask: var(--m); }
-.fx-force .shockedge { background: radial-gradient(circle at 50% 50%, transparent calc(var(--r) - 3px), rgba(235,225,255,.55) calc(var(--r) - 1px), rgba(190,160,255,.25) calc(var(--r) + 3px), transparent calc(var(--r) + 8px)); }
-@keyframes fxshock { 0% { --r: 0px; opacity: 1; } 55% { opacity: .85; } 100% { --r: 105vmax; opacity: 0; } }
+@keyframes fxshockfade { 0% { opacity: 1; } 55% { opacity: .8; } 100% { opacity: 0; } }
 
 /* lightning: realistic bolt from the sky */
 .fx-lightning .flash { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 0%, rgba(210,230,255,.55), rgba(150,190,255,.18) 55%, transparent 80%); opacity: 0; animation: lflash2 1.2s linear forwards; }
@@ -763,11 +762,11 @@ body.hasenergy main { padding-left: 46px; }
 @keyframes bolt2 { 0% { opacity: 1; } 6% { opacity: .2; } 10% { opacity: 1; } 22% { opacity: .85; } 26% { opacity: 0; } 32% { opacity: .9; } 48% { opacity: .5; } 70%, 100% { opacity: 0; } }
 /* acid: spots that burn holes into the screen */
 .fx-acid svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.fx-acid .spot { animation: acidfade 3.1s ease-in forwards; }
+.fx-acid .spot { animation: acidfade 3.3s ease-in forwards; }
 .fx-acid circle { transform-box: fill-box; transform-origin: center; transform: scale(0); }
-.fx-acid .rim { fill: #b6ff1a; opacity: .85; animation: acidgrow 1.6s cubic-bezier(.2,.7,.4,1) forwards; }
-.fx-acid .burn { fill: #4e7a00; animation: acidgrow 1.7s cubic-bezier(.2,.7,.4,1) forwards; }
-.fx-acid .hole { fill: #000; animation: acidgrow 1.9s cubic-bezier(.25,.6,.4,1) forwards; }
+.fx-acid .rim { fill: #b6ff1a; opacity: .85; animation: acidgrow 2.2s cubic-bezier(.2,.7,.4,1) forwards; }
+.fx-acid .burn { fill: #4e7a00; animation: acidgrow 2.3s cubic-bezier(.2,.7,.4,1) forwards; }
+.fx-acid .hole { fill: #000; animation: acidgrow 2.5s cubic-bezier(.25,.6,.4,1) forwards; }
 .fx-acid .fizz { fill: #d4ff5a; opacity: 0; animation: fizz .7s ease-out forwards; }
 @keyframes acidgrow { 0% { transform: scale(0); } 18% { transform: scale(.35); } 100% { transform: scale(1); } }
 @keyframes acidfade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
