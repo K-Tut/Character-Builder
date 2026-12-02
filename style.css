@@ -605,16 +605,7 @@ body.hasenergy main { padding-left: 46px; }
 .fxshake { animation: fxshake .6s cubic-bezier(.36,.07,.19,.97); }
 @keyframes fxshake { 10%,90% { transform: translate(-2px,1px); } 20%,80% { transform: translate(4px,-2px); } 30%,50%,70% { transform: translate(-7px,3px); } 40%,60% { transform: translate(7px,-3px); } }
 /* lightning: bolts crackle along the top edge */
-.fx-lightning .flash { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 0, rgba(200,230,255,.6), transparent 60%); animation: lflash 1.4s steps(1) forwards; opacity: 0; }
 @keyframes lflash { 0% { opacity: 1; } 8% { opacity: .2; } 14% { opacity: 1; } 28% { opacity: .1; } 34% { opacity: .9; } 52% { opacity: 0; } 58% { opacity: .8; } 70%,100% { opacity: 0; } }
-.fx-lightning svg { position: absolute; left: 0; top: 0; width: 100%; height: 150px; overflow: visible; }
-.fx-lightning .bolt { opacity: 0; animation: bolt 1.5s steps(1) forwards; }
-.fx-lightning path { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.fx-lightning .glow { stroke: rgba(150,205,255,.85); stroke-width: 20; filter: blur(6px); }
-.fx-lightning .edge { position: absolute; left: 0; right: 0; top: 0; height: 110px; background: linear-gradient(to bottom, rgba(170,210,255,.7), rgba(120,170,255,.2) 50%, transparent); animation: lflash 1.6s steps(1) forwards; }
-.fx-lightning .core { stroke: #f4faff; stroke-width: 5; filter: drop-shadow(0 0 6px #9fd8ff) drop-shadow(0 0 16px #3d8bff); }
-.fx-lightning .core.thin { stroke-width: 2.5; }
-@keyframes bolt { 0% { opacity: 1; } 10% { opacity: .3; } 14% { opacity: 1; } 30% { opacity: .5; } 34% { opacity: 1; } 52% { opacity: 0; } 58% { opacity: 1; } 70%,100% { opacity: 0; } }
 /* fire: flames burn along the bottom */
 .fx-fire .heat { position: absolute; left: 0; right: 0; bottom: 0; height: 40%; background: linear-gradient(to top, rgba(255,90,0,.55), rgba(255,140,0,.15) 55%, transparent); animation: heat 2.6s ease-out forwards; }
 @keyframes heat { 0% { opacity: 0; } 15% { opacity: 1; } 70% { opacity: .8; } 100% { opacity: 0; } }
@@ -643,9 +634,6 @@ body.hasenergy main { padding-left: 46px; }
 .fx-cold .flake { position: absolute; top: -30px; color: #e8f6ff; text-shadow: 0 0 8px #7cc4ff; opacity: 0; animation: flake 2.4s linear forwards; }
 @keyframes flake { 0% { opacity: 0; transform: translate(0,0) rotate(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), 70vh) rotate(180deg); } }
 /* acid: green drips run down from the top */
-.fx-acid .drip { position: absolute; top: 0; width: 10px; height: var(--h); margin-left: -5px; border-radius: 0 0 6px 6px; background: linear-gradient(#a8d11a, #6f9a0a); box-shadow: 0 0 10px #b5e02a; transform-origin: top; animation: drip 2.4s ease-in forwards; opacity: .95; }
-.fx-acid .drip::after { content: ""; position: absolute; left: -3px; bottom: -8px; width: 16px; height: 16px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; background: #9fcb14; }
-@keyframes drip { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); opacity: .95; } 100% { transform: scaleY(1.4) translateY(30px); opacity: 0; } }
 /* poison: sickly bubbles rise */
 .fx-poison .miasma { position: absolute; left: 0; right: 0; bottom: 0; height: 45%; background: linear-gradient(to top, rgba(60,140,40,.55), rgba(90,160,40,.15) 60%, transparent); animation: heat 2.6s ease-out forwards; }
 .fx-poison .bubble { position: absolute; bottom: -30px; width: var(--z); height: var(--z); border-radius: 50%; border: 2px solid rgba(160,230,90,.85); background: radial-gradient(circle at 35% 35%, rgba(220,255,180,.6), rgba(80,160,40,.3) 60%); opacity: 0; animation: bubble 2.2s ease-out forwards; }
@@ -762,3 +750,25 @@ body.hasenergy main { padding-left: 46px; }
   -webkit-mask: var(--m); mask: var(--m); }
 .fx-force .shockedge { background: radial-gradient(circle at 50% 50%, transparent calc(var(--r) - 3px), rgba(235,225,255,.55) calc(var(--r) - 1px), rgba(190,160,255,.25) calc(var(--r) + 3px), transparent calc(var(--r) + 8px)); }
 @keyframes fxshock { 0% { --r: 0px; opacity: 1; } 55% { opacity: .85; } 100% { --r: 105vmax; opacity: 0; } }
+
+/* lightning: realistic bolt from the sky */
+.fx-lightning .flash { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 0%, rgba(210,230,255,.55), rgba(150,190,255,.18) 55%, transparent 80%); opacity: 0; animation: lflash2 1.2s linear forwards; }
+@keyframes lflash2 { 0% { opacity: 0; } 3% { opacity: 1; } 8% { opacity: .15; } 13% { opacity: .9; } 30% { opacity: .1; } 40% { opacity: .55; } 60%, 100% { opacity: 0; } }
+.fx-lightning svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.fx-lightning path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.fx-lightning .glow { stroke: rgba(120,170,255,.55); stroke-width: 16; filter: blur(7px); }
+.fx-lightning .mid { stroke: rgba(190,215,255,.9); stroke-width: 5; filter: blur(1.5px); }
+.fx-lightning .core { stroke: #fbfdff; stroke-width: 2.2; }
+.fx-lightning .bolt { opacity: 0; animation: bolt2 1.1s linear forwards; }
+@keyframes bolt2 { 0% { opacity: 1; } 6% { opacity: .2; } 10% { opacity: 1; } 22% { opacity: .85; } 26% { opacity: 0; } 32% { opacity: .9; } 48% { opacity: .5; } 70%, 100% { opacity: 0; } }
+/* acid: spots that burn holes into the screen */
+.fx-acid svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fx-acid .spot { animation: acidfade 3.1s ease-in forwards; }
+.fx-acid circle { transform-box: fill-box; transform-origin: center; transform: scale(0); }
+.fx-acid .rim { fill: #b6ff1a; opacity: .85; animation: acidgrow 1.6s cubic-bezier(.2,.7,.4,1) forwards; }
+.fx-acid .burn { fill: #4e7a00; animation: acidgrow 1.7s cubic-bezier(.2,.7,.4,1) forwards; }
+.fx-acid .hole { fill: #000; animation: acidgrow 1.9s cubic-bezier(.25,.6,.4,1) forwards; }
+.fx-acid .fizz { fill: #d4ff5a; opacity: 0; animation: fizz .7s ease-out forwards; }
+@keyframes acidgrow { 0% { transform: scale(0); } 18% { transform: scale(.35); } 100% { transform: scale(1); } }
+@keyframes acidfade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes fizz { 0% { opacity: 0; transform: scale(.3) translateY(0); } 30% { opacity: 1; transform: scale(1) translateY(-4px); } 100% { opacity: 0; transform: scale(1.6) translateY(-14px); } }
