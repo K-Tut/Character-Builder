@@ -16,7 +16,7 @@ const FX = {
     if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const uniq = [...new Set(types.filter(t => this[t]))].slice(0, 3);
     if (!uniq.length) return;
-    setTimeout(() => uniq.forEach(t => { const box = document.createElement("div"); box.className = "fx fx-" + t; this.layer().appendChild(box); this[t](box); setTimeout(() => box.remove(), 3200); }), delay);
+    setTimeout(() => uniq.forEach(t => { const box = document.createElement("div"); box.className = "fx fx-" + t; this.layer().appendChild(box); this[t](box); setTimeout(() => box.remove(), 3400); }), delay);
   },
   shake() { const e = document.querySelector("#diceres .dicestage") || document.getElementById("main"); if (!e) return; e.classList.remove("fxshake"); void e.offsetWidth; e.classList.add("fxshake"); setTimeout(() => e.classList.remove("fxshake"), 700); },
   rnd(a, b) { return a + Math.random() * (b - a); },
