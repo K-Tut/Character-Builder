@@ -5,18 +5,19 @@
 const FX = {
   on() { try { return localStorage.getItem("fx") !== "off"; } catch (e) { return true; } },
   set(v) { try { localStorage.setItem("fx", v ? "on" : "off"); } catch (e) { } },
-  layer() {
-    let l = document.getElementById("fxlayer");
-    if (!l) { l = document.createElement("div"); l.id = "fxlayer"; document.body.appendChild(l); }
+  layer(low) {   // low: below the dice result (acid eats the page, not the dice)
+    const idn = low ? "fxlayerlow" : "fxlayer"; let l = document.getElementById(idn);
+    if (!l) { l = document.createElement("div"); l.id = idn; document.body.appendChild(l); }
     return l;
   },
+  LOW: ["acid"],
   // types: ["fire", "radiant", …]; delay so it hits when the dice land
   play(types, delay = 550) {
     if (!this.on() || !types || !types.length) return;
     if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const uniq = [...new Set(types.filter(t => this[t]))].slice(0, 3);
     if (!uniq.length) return;
-    setTimeout(() => uniq.forEach(t => { const box = document.createElement("div"); box.className = "fx fx-" + t; this.layer().appendChild(box); this[t](box); setTimeout(() => box.remove(), 3400); }), delay);
+    setTimeout(() => uniq.forEach(t => { const box = document.createElement("div"); box.className = "fx fx-" + t; this.layer(this.LOW.includes(t)).appendChild(box); this[t](box); setTimeout(() => box.remove(), 3400); }), delay);
   },
   shake() { const e = document.querySelector("#diceres .dicestage") || document.getElementById("main"); if (!e) return; e.classList.remove("fxshake"); void e.offsetWidth; e.classList.add("fxshake"); setTimeout(() => e.classList.remove("fxshake"), 700); },
   rnd(a, b) { return a + Math.random() * (b - a); },
@@ -92,29 +93,44 @@ const FX = {
     this.ripple(2900, box.firstChild);
   },
   ripple(ms, band0) {
-    const root = document.documentElement, W = innerWidth, H = innerHeight, cw = 140, ch = Math.round(cw * H / W);
-    let svg = document.getElementById("fxdistsvg");
-    if (!svg) { document.body.insertAdjacentHTML("beforeend", `<svg id="fxdistsvg" width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true"><filter id="fxdist" filterUnits="userSpaceOnUse" x="-50" y="-50" width="99999" height="99999" color-interpolation-filters="sRGB"><feImage id="fxdistimg" preserveAspectRatio="none" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" id="fxdistmap" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`); svg = document.getElementById("fxdistsvg"); }
-    const img = document.getElementById("fxdistimg"), map = document.getElementById("fxdistmap");
-    const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch; const g = cv.getContext("2d"), id = g.createImageData(cw, ch), px = id.data;
-    const sx = scrollX, sy = scrollY; ["x", "y"].forEach((k, n) => img.setAttribute(k, n ? sy : sx)); img.setAttribute("width", W); img.setAttribute("height", H);
-    const maxR = Math.hypot(W, H) / 2 + 80, band = 38, t0 = performance.now(), k = W / cw;
-    const frame = now => {
-      const t = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - t, 1.6), rr = e * maxR, amp = Math.min(1, t * 8) * (1 - t);
-      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
-        const dx = (x + 0.5) * k - W / 2, dy = (y + 0.5) * k - H / 2, d = Math.hypot(dx, dy) || 1, u = (d - rr) / band;
-        const p = Math.abs(u) > 3 ? 0 : -u * Math.exp(-u * u) * 2.33, o = (y * cw + x) * 4;
-        px[o] = 128 + 127 * p * dx / d; px[o + 1] = 128 + 127 * p * dy / d; px[o + 2] = 128; px[o + 3] = 255;
-      }
-      if (band0) band0.style.setProperty("--r", rr.toFixed(0) + "px"); g.putImageData(id, 0, 0); img.setAttribute("href", cv.toDataURL()); map.setAttribute("scale", (20 * amp).toFixed(1));
-      if (t < 1) requestAnimationFrame(frame); else done();
-    };
-    // the page's own background behind the bent edges (otherwise white shows through)
-    const bg0 = root.style.backgroundColor, done = () => { root.style.filter = ""; root.style.backgroundColor = bg0; };
-    root.style.backgroundColor = getComputedStyle(document.body).backgroundColor;
-    root.style.filter = "url(#fxdist)"; requestAnimationFrame(frame);
-    setTimeout(done, ms + 400);
+    const W = innerWidth, H = innerHeight, maxR = Math.hypot(W, H) / 2 + 80, band = 38;
+    this.distort(ms, [document.documentElement], (X, Y, t) => {
+      const rr = (1 - Math.pow(1 - t, 1.6)) * maxR, dx = X - W / 2, dy = Y - H / 2, d = Math.hypot(dx, dy) || 1, u = (d - rr) / band;
+      const p = Math.abs(u) > 3 ? 0 : -u * Math.exp(-u * u) * 2.33; return [p * dx / d, p * dy / d];
+    }, t => 20 * Math.min(1, t * 8) * (1 - t), t => { if (band0) band0.style.setProperty("--r", ((1 - Math.pow(1 - t, 1.6)) * maxR).toFixed(0) + "px"); });
   },
-  psychic(box) { box.innerHTML = `<div class="pedge"></div><span class="pring"></span><span class="pring" style="animation-delay:.25s"></span><span class="pring" style="animation-delay:.5s"></span>`; }
+  // the page behind the dice (not the dice overlay): top bar + the page content, but not fixed bars inside it
+  pageTargets() { const m = document.getElementById("main"); return [document.getElementById("topbar"), ...(m ? [...m.children] : [])].filter(e => e && getComputedStyle(e).position !== "fixed"); },
+  /* bend elements with an SVG displacement map drawn every frame.
+     field(X, Y, t) → [dx, dy] in −1…1 (screen px in, 0…1 time) · scale(t) → max shift in px */
+  distort(ms, targets, field, scale, onFrame) {
+    const W = innerWidth, H = innerHeight, cw = 120, ch = Math.round(cw * H / W), k = W / cw, root = document.documentElement;
+    let host = document.getElementById("fxdisthost");
+    if (!host) { document.body.insertAdjacentHTML("beforeend", `<svg id="fxdisthost" width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true"></svg>`); host = document.getElementById("fxdisthost"); }
+    const tag = "fxd" + Math.floor(Math.random() * 1e6);
+    const fl = targets.map((el, n) => { const r = el === root ? { left: -scrollX, top: -scrollY } : el.getBoundingClientRect();
+      host.insertAdjacentHTML("beforeend", `<filter id="${tag}${n}" filterUnits="userSpaceOnUse" x="-100" y="-100" width="99999" height="99999" color-interpolation-filters="sRGB"><feImage x="${-r.left}" y="${-r.top}" width="${W}" height="${H}" preserveAspectRatio="none" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" xChannelSelector="R" yChannelSelector="G" scale="0"/></filter>`);
+      const f = host.lastElementChild, old = el.style.filter; el.style.filter = `url(#${tag}${n})`; return { el, f, old, img: f.firstElementChild, map: f.lastElementChild }; });
+    const bg0 = root.style.backgroundColor; root.style.backgroundColor = getComputedStyle(document.body).backgroundColor;
+    const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch; const g = cv.getContext("2d"), id = g.createImageData(cw, ch), px = id.data, t0 = performance.now();
+    let over = false; const done = () => { if (over) return; over = true; fl.forEach(x => { x.el.style.filter = x.old; x.f.remove(); }); root.style.backgroundColor = bg0; };
+    const frame = now => { if (over) return;
+      const t = Math.min(1, (now - t0) / ms);
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const [a, b] = field((x + 0.5) * k, (y + 0.5) * k, t), o = (y * cw + x) * 4;
+        px[o] = 128 + 127 * Math.max(-1, Math.min(1, a)); px[o + 1] = 128 + 127 * Math.max(-1, Math.min(1, b)); px[o + 2] = 128; px[o + 3] = 255; }
+      g.putImageData(id, 0, 0); const url = cv.toDataURL(), sc = scale(t).toFixed(1);
+      fl.forEach(x => { x.img.setAttribute("href", url); x.map.setAttribute("scale", sc); }); if (onFrame) onFrame(t);
+      if (t < 1) requestAnimationFrame(frame); else done(); };
+    requestAnimationFrame(frame); setTimeout(done, ms + 500);
+  },
+  // psychic: the page behind the dice melts — wobbling, dripping columns — then snaps back
+  psychic(box) {
+    box.innerHTML = `<div class="pedge"></div>`;
+    const W = innerWidth, H = innerHeight, ph = Math.random() * 6;
+    this.distort(2800, this.pageTargets(), (X, Y, t) => {
+      const x = X / W, y = Y / H, drip = (0.55 + 0.45 * Math.sin(x * 19 + ph) * Math.sin(x * 7.3 + ph * 2)) * (0.25 + 0.75 * y);
+      return [0.45 * Math.sin(y * 18 + t * 14 + x * 4), -drip];
+    }, t => 80 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05)), 1.3));
+  },
   // weapon types (slashing, piercing, bludgeoning) have no effect on purpose
 };
