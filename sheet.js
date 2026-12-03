@@ -299,7 +299,7 @@ function freePips(name, D, c) { const r = freeRes(name, D); return r && r.max > 
 function freeToggle(name, D, c) {
   const mine = (c.freeCasts || []).includes(name), r = freeRes(name, D);
   if (r && !mine) return `<div class="small muted" style="margin-bottom:6px">Free cast without a slot: ${esc(r.src || r.name)} (${r.reset === "SR" ? "short rest" : "long rest"})</div>`;
-  return `<label class="small" style="display:block;margin-bottom:6px"><input type="checkbox" data-act="freeToggle" data-n="${esc(name)}" ${mine ? "checked" : ""}> I can cast this once per long rest without a spell slot (feat, item …)</label>`;
+  return `<label class="small freetog" style="display:block;margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)"><input type="checkbox" data-act="freeToggle" data-n="${esc(name)}" ${mine ? "checked" : ""}> I can cast this once per long rest without a spell slot (feat, item …)</label>`;
 }
 // spell filters: damage types named in the text ("… 8d6 Fire damage"), healing, and a tidy range ("Self", "Touch", "120 ft")
 function spellDmgTypes(si) {
@@ -352,7 +352,7 @@ function sheetSpells(c, D) {
   for (const l of Object.keys(groups).sort((a, b) => (a === "?" ? 99 : a) - (b === "?" ? 99 : b))) {
     h += `<h3 style="margin-top:12px">${l === "?" ? "Other spells" : +l ? "Level " + l : "Cantrips"}</h3>`;
     h += groups[l].sort((a, b) => a.name.localeCompare(b.name)).map(s => `<div class="spell"><div class="h" data-act="toggleOpen"><b style="flex:1">${esc(s.name)}</b>${s.si?.school ? `<span class="tag school">${esc(s.si.school)}</span>` : ""}${s.si?.conc ? '<span class="tag">C</span>' : ""}${s.si?.ritual ? '<span class="tag">R</span>' : ""}${actTag(actKind("", s.si?.time))}<span class="muted small">${esc(s.si?.time || "")}${s.si?.range ? " · " + esc(s.si.range) : ""}</span><span class="tag">${esc(s.src)}${s.always ? " ★" : ""}</span>${freePips(s.name, D, c)}</div>
-      <div class="body hidden">${castButtons(s.name, l, c, D)}${+l ? freeToggle(s.name, D, c) : ""}${s.si ? `<div class="meta">${esc([s.si.time && "Casting time: " + s.si.time, s.si.range && "Range: " + s.si.range, s.si.comp && "Components: " + s.si.comp, s.si.dur && "Duration: " + s.si.dur].filter(Boolean).join(" · "))}</div><div class="desc">${diceLinks(para(s.si.text), s.name)}</div>` : '<span class="muted small">No description imported.</span>'}</div></div>`).join("");
+      <div class="body hidden">${castButtons(s.name, l, c, D)}${s.si ? `<div class="meta">${esc([s.si.time && "Casting time: " + s.si.time, s.si.range && "Range: " + s.si.range, s.si.comp && "Components: " + s.si.comp, s.si.dur && "Duration: " + s.si.dur].filter(Boolean).join(" · "))}</div><div class="desc">${diceLinks(para(s.si.text), s.name)}</div>` : '<span class="muted small">No description imported.</span>'}${+l ? freeToggle(s.name, D, c) : ""}</div></div>`).join("");
   }
   return h;
 }
