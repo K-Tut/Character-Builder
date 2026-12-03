@@ -576,11 +576,31 @@ function aspectPortrait(c, D) {
   return "";
 }
 // classes that may change their prepared spells after every Long Rest (2024)
-const LR_PREP = ["cleric", "druid", "paladin", "wizard", "artificer"];
+const LR_PREP = ["cleric", "druid", "paladin", "ranger", "wizard", "artificer"];
+// 2024: Paladins and Rangers may replace only ONE prepared spell after a Long Rest
+const LR_SWAP1 = ["paladin", "ranger"];
+function lrSwapUI(c, D, cs) {
+  const mine = c.spells.filter(s => s.cls === cs.cls && (spellInfo(s.name)?.level ?? s.level) > 0), done = (S.modal.swapped || {})[cs.cls];
+  const have = new Set(c.spells.filter(s => s.cls === cs.cls).map(s => norm(s.name)));
+  const always = new Set((D.alwaysSpells || []).map(s => norm(s.name)));
+  const pool = (S.idx.spellList || []).filter(s => s.level > 0 && s.level <= cs.maxLvl && (s.classes || []).includes(cs.cls) && !have.has(norm(s.name)) && !always.has(norm(s.name)) && (S.ui.spLegacy !== false || !s.legacy))
+    .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+  const nP = mine.length;
+  let h = `<div style="margin:6px 0"><div class="row"><b>${esc(cs.name)}</b><span class="chip ${nP > cs.prepared ? "warn" : nP === cs.prepared ? "acc" : ""}">Prepared ${nP} / ${cs.prepared}</span></div>
+    <p class="small muted" style="margin:4px 0">You may replace <b>one</b> prepared spell with another ${esc(cs.name)} spell of a level you have slots for (up to level ${cs.maxLvl}).</p>`;
+  if (done) return h + `<p class="small">✓ Swapped <s>${esc(done[0])}</s> → <b>${esc(done[1])}</b> <a href="#" data-act="lrSwapUndo" data-k="${cs.cls}">undo</a></p></div>`;
+  if (!mine.length) return h + `<p class="small muted">No prepared spells yet — choose them in Build → Spells.</p></div>`;
+  const pick = (S.modal.swapIn || {})[cs.cls] || "";
+  return h + `<div class="row small" style="gap:6px;align-items:center">Replace <select id="swapOut_${cs.cls}">${mine.map(s => `<option>${esc(s.name)}</option>`).join("")}</select>
+    with ${pool.length ? `<select id="swapIn_${cs.cls}"><option value="">— choose —</option>${pool.map(s => `<option value="${esc(s.name)}" ${s.name === pick ? "selected" : ""}>L${s.level} · ${esc(s.name)}${s.ritual ? " (R)" : ""}${s.conc ? " (C)" : ""}</option>`).join("")}</select>`
+      : `<input id="swapIn_${cs.cls}" placeholder="Spell name" style="width:150px">`}
+    <button class="small" data-act="lrSwap" data-k="${cs.cls}">⇄ Swap</button></div></div>`;
+}
 function lrPrepUI(D) {
   const c = S.char, list = D.casters.filter(cs => LR_PREP.includes(cs.cls)); if (!list.length) return "";
   const open = S.ui.lrPrep;
   return `<div class="card" style="margin:10px 0"><h3 style="margin-top:0">Prepare spells</h3><p class="small muted" style="margin:0 0 6px">You can change your prepared spells now.</p>` + list.map(cs => {
+    if (LR_SWAP1.includes(cs.cls)) return lrSwapUI(c, D, cs);
     const mine = c.spells.filter(s => s.cls === cs.cls), nC = mine.filter(s => (spellInfo(s.name)?.level ?? s.level) === 0).length, nP = mine.length - nC;
     return `<div style="margin:6px 0"><div class="row"><b>${esc(cs.name)}</b><span class="chip ${nP > cs.prepared ? "warn" : nP === cs.prepared ? "acc" : ""}">Prepared ${nP} / ${cs.prepared}</span>
       <button class="small ${open === cs.cls ? "" : "ghost"}" data-act="lrPrepOpen" data-k="${cs.cls}">📖 ${open === cs.cls ? "Done" : "Change prepared spells"}</button></div>
@@ -736,6 +756,13 @@ const ACT = {
   spellAddMan: el => { const n = $("#spman").value.trim(); if (!n) return; S.char.spells.push({ name: n, cls: el.dataset.c, level: +$("#spmanl").value }); save(); render(); },
   bfCat: el => { S.ui.bfCat = el.dataset.k; render(); },
   bfDel: el => { const a = S.char.bonusFeats || []; a.splice(+el.dataset.i, 1); S.char.bonusFeats = a.filter(f => f && f.name); save(); render(); },
+  lrSwap: el => { const k = el.dataset.k, out = document.getElementById("swapOut_" + k)?.value, inn = (document.getElementById("swapIn_" + k)?.value || "").trim();
+    if (!out || !inn) return toast("Choose the new spell first");
+    const c = S.char, s = c.spells.find(x => x.cls === k && x.name === out); if (!s) return;
+    const lv = spellInfo(inn)?.level ?? s.level; s.name = inn; s.level = lv;
+    (S.modal.swapped ||= {})[k] = [out, inn]; save(); render(); renderModal(); toast(out + " → " + inn); },
+  lrSwapUndo: (el, e) => { e.preventDefault(); const k = el.dataset.k, sw = S.modal.swapped?.[k]; if (!sw) return; const s = S.char.spells.find(x => x.cls === k && x.name === sw[1]);
+    if (s) { s.name = sw[0]; s.level = spellInfo(sw[0])?.level ?? s.level; } delete S.modal.swapped[k]; save(); render(); renderModal(); },
   lrPrepOpen: el => { S.ui.lrPrep = S.ui.lrPrep === el.dataset.k ? null : el.dataset.k; S.ui.spTab = el.dataset.k; S.ui.spq = ""; renderModal(); },
   lvlOpen: el => { const o = S.ui.lvOpen ||= {}; o[el.dataset.i] = !o[el.dataset.i]; render(); },
   toggleOpen: (el, e) => { if (e.target.closest("button, input, a")) return; const b = el.closest(".feat, .spell")?.querySelector(".body"); if (b) b.classList.toggle("hidden"); },
