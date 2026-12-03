@@ -47,10 +47,65 @@ const FX = {
     const x = R(0.2, 0.8) * W, two = R(0, 1) < 0.6;
     box.innerHTML = `<div class="flash"></div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bolt(x, 0)}${two ? bolt(x + (x > W / 2 ? -1 : 1) * R(0.2, 0.4) * W, 0.45) : ""}</svg>`;
   },
+  // smooth value noise (0…1) + fractal sum; used by acid and fire
+  noise(seed = Math.floor(Math.random() * 1e9)) {
+    const h = (i, j) => { let x = Math.imul(i, 374761393) + Math.imul(j, 668265263) + seed | 0; x = Math.imul(x ^ (x >>> 13), 1274126177); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
+    const sm = t => t * t * (3 - 2 * t);
+    const n = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), u = sm(x - xi), v = sm(y - yi), a = h(xi, yi), b = h(xi + 1, yi), c = h(xi, yi + 1), d = h(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+    return (x, y, oct = 4) => { let s = 0, amp = 0.5, f = 1, tot = 0; for (let o = 0; o < oct; o++) { s += amp * n(x * f, y * f); tot += amp; amp *= 0.5; f *= 2.03; } return s / tot; };
+  },
+  // run a canvas animation until ms are over or the box is removed; draw(t 0…1, dt seconds, time seconds)
+  animate(box, ms, draw) {
+    const t0 = performance.now(); let last = t0;
+    const frame = now => { if (!box.isConnected) return; const t = Math.min(1, (now - t0) / ms); draw(t, Math.min(0.05, (now - last) / 1000), (now - t0) / 1000); last = now; if (t < 1) requestAnimationFrame(frame); };
+    requestAnimationFrame(frame);
+  },
+  // fire: a wall of real flames rises from the bottom edge — hundreds of glowing particles that cool from white to red as they climb,
+  // licking up in tongues, with sparks, a bit of smoke and the page shimmering in the heat
   fire(box) {
-    this.many(box, 34, i => `<span class="flame" style="left:${(i / 34 * 104 - 2).toFixed(1)}%;--s:${this.rnd(0.6, 1.4).toFixed(2)};animation-delay:${this.rnd(0, 0.5).toFixed(2)}s;animation-duration:${this.rnd(0.7, 1.2).toFixed(2)}s"></span>`);
-    this.many(box, 14, () => `<span class="ember" style="left:${this.rnd(0, 100).toFixed(1)}%;animation-delay:${this.rnd(0, 1).toFixed(2)}s;--dx:${this.rnd(-40, 40).toFixed(0)}px"></span>`);
-    box.insertAdjacentHTML("afterbegin", `<div class="heat"></div>`);
+    const W = innerWidth, H = innerHeight, R = (a, b) => this.rnd(a, b), nz = this.noise();
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H; box.appendChild(cv); const g = cv.getContext("2d");
+    const sc = Math.min(1.6, Math.max(0.7, Math.sqrt(W * H) / 1000));   // flame size follows the screen size
+    // colour along the flame's life: white-hot → yellow → orange → red → ember
+    const ramp = [[1, 255, 250, 225], [0.82, 255, 222, 100], [0.62, 255, 150, 32], [0.42, 238, 80, 12], [0.22, 150, 30, 6], [0, 50, 8, 0]];
+    const col = t => { for (let i = 1; i < ramp.length; i++) if (t >= ramp[i][0]) { const [a0, ...c0] = ramp[i - 1], [a1, ...c1] = ramp[i], f = (t - a1) / (a0 - a1); return c1.map((v, k) => Math.round(v + (c0[k] - v) * f)); } return ramp[ramp.length - 1].slice(1); };
+    const sprites = Array.from({ length: 24 }, (_, i) => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), [r, gg, b] = col(i / 23), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, `rgba(${r},${gg},${b},1)`); gr.addColorStop(0.35, `rgba(${r},${gg},${b},.55)`); gr.addColorStop(1, `rgba(${r},${gg},${b},0)`); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return c; });
+    const smokeS = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(40,30,28,.5)"); gr.addColorStop(1, "rgba(40,30,28,0)"); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return c; })();
+    const env = t => t < 0.1 ? t / 0.1 : t < 0.55 ? 1 : Math.max(0, 1 - (t - 0.55) / 0.4);   // grows, roars, dies down
+    const flames = [], sparks = [], smoke = [];
+    let carry = 0;
+    this.animate(box, 3200, (t, dt, time) => {
+      const e = env(t);
+      // spawn: more flame where the moving noise says a tongue is
+      carry += dt * W * 1.1 * e;
+      while (carry >= 1) { carry--;
+        const x = R(-20, W + 20), tongue = Math.pow(nz(x / 260, time * 1.6, 3), 1.6) * 2.2, life = R(0.45, 0.95) * (0.55 + tongue * 0.7) * (0.6 + 0.4 * e);
+        flames.push({ x, y: H + R(5, 30), vx: R(-15, 15), vy: -R(200, 360) * sc * (0.55 + tongue * 0.75), life, age: 0, s: R(26, 56) * sc, ph: R(0, 6.28) });
+        if (Math.random() < 0.06) sparks.push({ x, y: H - R(0, 40), vx: R(-40, 40), vy: -R(250, 520) * sc, life: R(0.9, 1.8), age: 0, ph: R(0, 6.28) });
+        if (Math.random() < 0.04 && e > 0.5) smoke.push({ x, y: H - R(80, 200) * sc * (0.5 + tongue), vy: -R(50, 110), life: R(1.2, 2), age: 0, s: R(60, 120) * sc });
+      }
+      g.clearRect(0, 0, W, H);
+      // hot glow along the bottom
+      const gl = g.createLinearGradient(0, H, 0, H - H * 0.42); gl.addColorStop(0, `rgba(255,95,10,${0.5 * e})`); gl.addColorStop(0.5, `rgba(255,60,0,${0.16 * e})`); gl.addColorStop(1, "rgba(255,40,0,0)");
+      g.globalCompositeOperation = "source-over"; g.fillStyle = gl; g.fillRect(0, H - H * 0.42, W, H * 0.42);
+      for (let i = smoke.length - 1; i >= 0; i--) { const p = smoke[i]; p.age += dt; if (p.age > p.life) { smoke.splice(i, 1); continue; } const f = p.age / p.life; p.y += p.vy * dt; const z = p.s * (0.6 + f * 1.2);
+        g.globalAlpha = Math.sin(Math.PI * f) * 0.5; g.drawImage(smokeS, p.x - z / 2, p.y - z / 2, z, z); }
+      g.globalCompositeOperation = "lighter";
+      for (let i = flames.length - 1; i >= 0; i--) { const p = flames[i]; p.age += dt; if (p.age > p.life) { flames.splice(i, 1); continue; }
+        const f = p.age / p.life, heat = 1 - f;
+        p.vx += Math.sin(time * 7 + p.ph + p.y * 0.012) * 260 * dt;   // flicker sideways
+        p.vx += (nz(p.x / 300, p.y / 300 + time, 2) - 0.5) * 300 * dt;   // gusts
+        p.x += p.vx * dt; p.y += p.vy * dt; p.vy *= 1 - 0.4 * dt;
+        const z = p.s * (0.45 + heat * 0.9), sp = sprites[Math.max(0, Math.min(23, Math.round(heat * 23)))];
+        g.globalAlpha = Math.min(1, heat * 1.6) * 0.5; g.drawImage(sp, p.x - z / 2, p.y - z * 0.6, z, z * 1.25); }
+      for (let i = sparks.length - 1; i >= 0; i--) { const p = sparks[i]; p.age += dt; if (p.age > p.life) { sparks.splice(i, 1); continue; }
+        const f = p.age / p.life; p.vx += Math.sin(time * 5 + p.ph) * 120 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy *= 1 - 0.6 * dt;
+        g.globalAlpha = (1 - f) * (0.6 + 0.4 * Math.sin(time * 30 + p.ph)); const z = 9 * sc; g.drawImage(sprites[19], p.x - z / 2, p.y - z / 2, z, z); }
+      g.globalAlpha = 1;
+    });
+    // heat haze: the lower part of the page shimmers while the fire burns
+    this.distort(2800, this.pageTargets(), (X, Y, t) => { const low = Math.max(0, (Y / H - 0.35) / 0.65); return [Math.sin(Y * 0.09 - t * 40) * 0.6 * low, Math.sin(X * 0.05 + t * 30) * 0.4 * low]; }, t => 7 * env(t));
   },
   necrotic(box) {
     box.insertAdjacentHTML("beforeend", `<div class="gloom"></div>`);
@@ -65,19 +120,46 @@ const FX = {
     box.innerHTML = `<div class="frost"></div>`;
     this.many(box, 22, () => `<span class="flake" style="left:${this.rnd(0, 100).toFixed(1)}%;font-size:${this.rnd(12, 26).toFixed(0)}px;animation-delay:${this.rnd(0, 1).toFixed(2)}s;--dx:${this.rnd(-40, 40).toFixed(0)}px">❄</span>`);
   },
-  // acid: a splash in the middle of the screen eats a ragged hole outwards (black underneath), fizzing along the edge
+  // acid: a splash lands and eats into the page — it spreads unevenly with tendrils, splatter drops start their own little holes,
+  // drips run down from it, the burning edge glows and fizzes, and the page underneath is gone (black)
   acid(box) {
-    const W = innerWidth, H = innerHeight, R = (a, b) => this.rnd(a, b), id = "acidf" + Math.floor(R(0, 1e6));
-    const x = W / 2, y = H / 2, r = Math.min(W, H) * 0.42;
-    const fizz = Array.from({ length: 26 }, (_, k) => { const a = (k / 26) * 6.283 + R(-0.1, 0.1), t = R(0.55, 1), rr = r * R(0.95, 1.18);
-      return `<circle class="fizz" cx="${(x + Math.cos(a) * rr).toFixed(0)}" cy="${(y + Math.sin(a) * rr).toFixed(0)}" r="${R(2, 5).toFixed(1)}" style="animation-delay:${(t * 2).toFixed(2)}s"/>`; }).join("");
-    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs>
-      <filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feTurbulence type="fractalNoise" baseFrequency="0.022" numOctaves="4" seed="${Math.floor(R(1, 99))}"/><feDisplacementMap in="SourceGraphic" scale="70" xChannelSelector="R" yChannelSelector="G"/></filter>
-      <filter id="${id}g" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter></defs>
-      <g class="spot" filter="url(#${id})">
-        <circle class="rim" cx="${x}" cy="${y}" r="${(r + 12).toFixed(0)}" filter="url(#${id}g)"/>
-        <circle class="burn" cx="${x}" cy="${y}" r="${(r + 5).toFixed(0)}"/>
-        <circle class="hole" cx="${x}" cy="${y}" r="${r.toFixed(0)}"/></g>${fizz}</svg>`;
+    const W = innerWidth, H = innerHeight, R = (a, b) => this.rnd(a, b), nz = this.noise();
+    const k = Math.max(1.5, Math.sqrt(W * H / 260000)), cw = Math.ceil(W / k), ch = Math.ceil(H / k), S = Math.min(cw, ch);
+    const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch; box.appendChild(cv); const g = cv.getContext("2d");
+    const cx = cw * R(0.38, 0.62), cy = ch * R(0.32, 0.48), Rm = S * R(0.3, 0.37);
+    const drops = Array.from({ length: Math.floor(R(4, 8)) }, () => { const a = R(0, 6.28), d = Rm * R(0.85, 1.6); return { x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d * 0.8, r: Rm * R(0.07, 0.18), at: R(0.1, 0.4) }; });
+    const drips = Array.from({ length: Math.floor(R(3, 6)) }, () => { const x0 = cx + R(-0.65, 0.65) * Rm, y0 = cy + Rm * R(0.35, 0.6); return { x0, y0, y1: Math.min(ch - 4, y0 + S * R(0.25, 0.65)), w: S * R(0.012, 0.026), at: R(0.3, 0.5), ph: R(0, 6.28) }; });
+    // when each point gets eaten (0 = at once … ≥1.1 = never)
+    const A = new Float32Array(cw * ch);
+    for (let y = 0, i = 0; y < ch; y++) for (let x = 0; x < cw; x++, i++) {
+      const u = x / S, v = y / S, slow = nz(u * 2.6, v * 2.6, 4), edge = nz(u * 16 + 9, v * 16 + 3, 2);
+      const wx = x + (nz(u * 1.8 + 5, v * 1.8, 3) - 0.5) * S * 0.4, wy = y + (nz(u * 1.8, v * 1.8 + 7, 3) - 0.5) * S * 0.4;
+      let dx = wx - cx, dy = wy - cy; if (dy > 0) dy *= 0.78;   // runs a bit further downwards
+      let a = Math.hypot(dx, dy) / Rm * (0.62 + 0.75 * slow) + (edge - 0.5) * 0.14;
+      for (const d of drops) { const q = Math.hypot(wx - d.x, wy - d.y) / d.r; if (q < 6) a = Math.min(a, d.at + q * 0.55 * (0.7 + 0.6 * slow) + (edge - 0.5) * 0.1); }
+      for (const d of drips) { if (y < d.y0 || y > d.y1 + d.w * 2) continue;
+        const f = Math.min(1, (y - d.y0) / (d.y1 - d.y0)), xc = d.x0 + Math.sin(y * 0.035 + d.ph) * d.w * 1.4 + (nz(d.ph, y / S * 6, 2) - 0.5) * d.w * 2.5, ww = d.w * (1 - 0.45 * f) * (0.75 + 0.5 * edge);
+        const bead = Math.hypot(x - xc, (y - d.y1) * 0.8) < d.w * 1.5;
+        if (Math.abs(x - xc) < ww || bead) a = Math.min(a, d.at + (Math.min(y, d.y1) - d.y0) / (S * 0.75) + (edge - 0.5) * 0.06); }
+      A[i] = a;
+    }
+    const img = g.createImageData(cw, ch), px = new Uint32Array(img.data.buffer), rgba = (r, gg, b, al) => ((al << 24) | (b << 16) | (gg << 8) | r) >>> 0;
+    const bubbles = [], smoke = [];
+    this.animate(box, 3300, (t, dt) => {
+      const p = 1.08 * (1 - Math.pow(1 - Math.min(1, t / 0.78), 2.3));   // how far the acid has eaten
+      for (let i = 0; i < A.length; i++) { const e = p - A[i];
+        if (e > 0.07) px[i] = e < 0.12 ? rgba(12, 18, 2, 255) : rgba(4, 5, 2, 255);   // hole
+        else if (e > 0) { const f = e / 0.07; px[i] = rgba(Math.round(200 - 150 * f), Math.round(255 - 170 * f), Math.round(60 - 55 * f), 255); }   // burning edge: bright lime → scorched olive
+        else if (e > -0.035) px[i] = rgba(150, 195, 30, Math.round(110 * (1 + e / 0.035)));   // wet stain ahead of the edge
+        else px[i] = 0; }
+      g.putImageData(img, 0, 0);
+      // fizz: bubbles pop up along the burning edge, a little smoke drifts off
+      if (t < 0.85) for (let n = 0; n < 160 && bubbles.length < 140; n++) { const i = Math.floor(Math.random() * A.length); if (Math.abs(A[i] - p) < 0.02) { bubbles.push({ x: i % cw, y: Math.floor(i / cw), r: R(0.6, 2.2) * (2.2 / k) * 1.4, life: R(0.25, 0.6), age: 0 }); if (Math.random() < 0.08) smoke.push({ x: i % cw, y: Math.floor(i / cw), life: R(0.8, 1.4), age: 0, dx: R(-6, 6) }); } }
+      for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.age += dt; if (b.age > b.life) { bubbles.splice(i, 1); continue; } const f = b.age / b.life;
+        g.beginPath(); g.arc(b.x, b.y - f * 2, b.r * (0.5 + f), 0, 6.283); g.fillStyle = `rgba(215,255,110,${(1 - f) * 0.9})`; g.fill(); }
+      for (let i = smoke.length - 1; i >= 0; i--) { const m = smoke[i]; m.age += dt; if (m.age > m.life) { smoke.splice(i, 1); continue; } const f = m.age / m.life;
+        g.beginPath(); g.arc(m.x + m.dx * f, m.y - f * 40 / k * 2, (3 + f * 10) / k * 2, 0, 6.283); g.fillStyle = `rgba(190,215,150,${Math.sin(Math.PI * f) * 0.22})`; g.fill(); }
+    });
   },
   poison(box) {
     box.insertAdjacentHTML("beforeend", `<div class="miasma"></div>`);

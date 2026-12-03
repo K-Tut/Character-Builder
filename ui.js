@@ -1,4 +1,4 @@
-const APP_VERSION = "2026-12-02h";
+const APP_VERSION = "2026-12-03a";
 "use strict";
 /* ============ UI: state, binding, home, builder ============ */
 
@@ -107,6 +107,7 @@ function renderInner() {
   window.scrollTo(0, y);
   if (S.view === "table") { bindPartyMap(); drawPartyMap(); }
   if (S.view === "sheet") fitHeroName();
+  if (S.view === "home") rowArrows();
   updateEnergyBar();
   if (typeof renderPartyChip === "function") renderPartyChip();
   renderModal();
@@ -147,25 +148,39 @@ function fitHeroName() {
   while (h.scrollWidth > h.clientWidth + 1 && fs > 14) { fs -= 1; h.style.fontSize = fs + "px"; }
   if (h.scrollWidth > h.clientWidth + 1) h.style.whiteSpace = "";
 }
-window.addEventListener("resize", () => { if (S.view === "sheet") fitHeroName(); });
+window.addEventListener("resize", () => { if (S.view === "sheet") fitHeroName(); if (S.view === "home") rowArrows(); });
+// class rows: show the ‹ › buttons only on rows that are wider than the screen
+function rowArrows() { document.querySelectorAll(".crow .ccwrap").forEach(w => { const t = w.querySelector(".crtrack"); w.classList.toggle("fits", !t || t.scrollWidth <= t.clientWidth + 2); }); }
 // ---------- HOME ----------
 const charCard = c => `<div class="card charcard" data-act="open" data-id="${esc(c.id)}">
       ${c.thumb ? ((c.alts || []).length ? `<span class="ccthumb">${portraitCollage({ portrait: c.thumb, alts: c.alts }, "")}</span>` : `<img src="${c.thumb}">`) : `<div class="ph">🛡</div>`}
       <div class="grow"><b>${esc(c.name)}</b><div class="muted small">${esc(c.summary || "")}</div></div>
     </div>`;
-function homeMode() { try { return localStorage.getItem("homeMode") || "list"; } catch (e) { return "list"; } }
-// card view: one big picture card per character, sorted by class and then by name, scrolled sideways
+function homeMode() { try { return localStorage.getItem("homeView") || "tiles"; } catch (e) { return "tiles"; } }
+// ---- groups: a character can be in several (Good, Evil, Sword Coast …); the flag bar picks which one is shown ----
+function charGroups(c) { return Array.isArray(c.groups) ? c.groups.filter(Boolean) : (c.group ? [c.group] : []); }
+function allGroupNames() { return [...new Set(S.chars.flatMap(charGroups))].sort((a, b) => a.localeCompare(b)); }
+function shownGroup() { let g = ""; try { g = localStorage.getItem("homeGroup") || ""; } catch (e) { } return g && (g === "__none" ? S.chars.some(c => !charGroups(c).length) : allGroupNames().includes(g)) ? g : ""; }
+function shownChars() { const g = shownGroup(); return !g ? S.chars : g === "__none" ? S.chars.filter(c => !charGroups(c).length) : S.chars.filter(c => charGroups(c).includes(g)); }
+const GROUP_HUES = { good: 210, evil: 0, bad: 0, villains: 0, heroes: 210, neutral: 40, party: 140, npcs: 280, npc: 280 };
+function groupHue(n) { const k = String(n).trim().toLowerCase(); if (GROUP_HUES[k] != null) return GROUP_HUES[k]; let h = 0; for (const ch of String(n)) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; }
+function renderGroupFlags() {
+  const names = allGroupNames(); if (!names.length || !S.chars.length) return "";
+  const g = shownGroup(), loose = S.chars.filter(c => !charGroups(c).length).length;
+  const flag = (k, label, n, hue) => `<button class="gflag ${g === k ? "on" : ""}" data-act="showGroup" data-g="${esc(k)}" ${hue != null ? `style="--gh:${hue}"` : ""}><span>${esc(label)}</span><small>${n}</small></button>`;
+  return `<div class="gflags">${flag("", "All", S.chars.length)}${names.map(n => flag(n, n, S.chars.filter(c => charGroups(c).includes(n)).length, groupHue(n))).join("")}${loose ? flag("__none", "No group", loose) : ""}
+    ${g && g !== "__none" ? `<button class="ghost small gfedit" data-act="groupEdit" data-g="${esc(g)}" title="Rename this group or change who is in it">✎ Edit group</button>` : ""}</div>`;
+}
+// one tile (picture, name, class · level); used by the tile view and the class rows
+function charTile(c) { const img = c.portrait || c.thumb;
+  return `<div class="ctwrap" data-act="open" data-id="${esc(c.id)}" title="${esc(c.name || "")}"><div class="ctile">${img ? portraitCollage(c.portrait ? c : { portrait: img }, "") : `<div class="ccph">🛡</div>`}
+    <span class="ctcls ctname">${esc(c.name || "")}</span><span class="ctcls">${esc(c.cls ? c.cls + (c.multi ? " +" : "") : "—")} · ${c.lvl}</span></div></div>`; }
+// class rows: one row of tiles per class, each row scrolls sideways when it has more than fit
 function renderCharCards() {
   if (!S.chars.length) return `<p class="muted">No characters yet — create one!</p>`;
-  const list = sortedByClass();
-  let last = null;
-  const cards = list.map(c => {
-    const head = c.cls !== last ? `<div class="ccdiv"><span>${esc(c.cls || "No class yet")}</span></div>` : ""; last = c.cls;
-    const img = c.portrait || c.thumb;
-    return `${head}<div class="ccard" data-act="open" data-id="${esc(c.id)}">${img ? portraitCollage(c.portrait ? c : { portrait: img }, "") : `<div class="ccph">🛡</div>`}
-      <div class="ccinfo"><b>${esc(c.name || "Unnamed")}</b><span>${esc([c.cls ? c.cls + (c.multi ? " +" : "") : "", c.sub].filter(Boolean).join(" · ") || "—")}</span><small>Level ${c.lvl}${c.group ? " · " + esc(c.group) : ""}</small></div></div>`;
-  }).join("");
-  return `<div class="ccwrap"><button class="ghost ccnav prev" data-act="ccScroll" data-d="-1" aria-label="Back">‹</button><div class="cctrack" id="cctrack">${cards}</div><button class="ghost ccnav next" data-act="ccScroll" data-d="1" aria-label="Forward">›</button></div>`;
+  const rows = []; sortedByClass().forEach(c => { const k = c.cls || ""; let r = rows[rows.length - 1]; if (!r || r.cls !== k) rows.push(r = { cls: k, list: [] }); r.list.push(c); });
+  return rows.map((r, i) => `<div class="crow"><div class="crowhead"><b>${esc(r.cls || "No class yet")}</b><span class="muted small">${r.list.length}</span></div>
+    <div class="ccwrap"><button class="ghost ccnav prev" data-act="ccScroll" data-row="${i}" data-d="-1" aria-label="Back">‹</button><div class="cctrack crtrack" id="crtrack${i}">${r.list.map(charTile).join("")}</div><button class="ghost ccnav next" data-act="ccScroll" data-row="${i}" data-d="1" aria-label="Forward">›</button></div></div>`).join("");
 }
 // all profile pictures of a character as one picture: 1 = normal, 2 = split diagonally, 3–4 = collage
 function portraitCollage(c, fallback) {
@@ -175,22 +190,20 @@ function portraitCollage(c, fallback) {
   if (imgs.length === 2) return `<div class="collage split"><img src="${imgs[0]}" alt="" loading="lazy"><span class="halfwrap"><img src="${imgs[1]}" alt="" loading="lazy" class="half"></span></div>`;
   return `<div class="collage n${imgs.length}">${imgs.map(s => `<img src="${s}" alt="" loading="lazy">`).join("")}</div>`;
 }
-function sortedByClass() { return S.chars.slice().sort((a, b) => (a.cls ? 0 : 1) - (b.cls ? 0 : 1) || (a.cls || "").localeCompare(b.cls || "") || (a.name || "").localeCompare(b.name || "")); }
+function sortedByClass() { return shownChars().slice().sort((a, b) => (a.cls ? 0 : 1) - (b.cls ? 0 : 1) || (a.cls || "").localeCompare(b.cls || "") || (a.name || "").localeCompare(b.name || "")); }
 // tile view: three pictures per row, name top left, class bottom centre
 function renderCharTiles() {
   if (!S.chars.length) return `<p class="muted">No characters yet — create one!</p>`;
-  return `<div class="ctiles">${sortedByClass().map(c => { const img = c.portrait || c.thumb;
-    return `<div class="ctwrap" data-act="open" data-id="${esc(c.id)}" title="${esc(c.name || "")}"><div class="ctile">${img ? portraitCollage(c.portrait ? c : { portrait: img }, "") : `<div class="ccph">🛡</div>`}
-      <span class="ctcls ctname">${esc(c.name || "")}</span><span class="ctcls">${esc(c.cls ? c.cls + (c.multi ? " +" : "") : "—")} · ${c.lvl}</span></div></div>`; }).join("")}</div>`;
+  return `<div class="ctiles">${sortedByClass().map(charTile).join("")}</div>`;
 }
 function openGroups() { try { return JSON.parse(localStorage.getItem("openGroups") || "[]"); } catch (e) { return []; } }
-// characters grouped by their "group" name (stored on each character, so it syncs and exports with it)
+// list view: with "All" shown, characters are folded into their groups (a character in two groups shows in both); with one group picked, just that group
 function renderCharGroups() {
   if (!S.chars.length) return `<p class="muted">No characters yet — create one!</p>`;
-  const groups = {}; S.chars.forEach(c => { if (c.group) (groups[c.group] ||= []).push(c); });
-  const names = Object.keys(groups).sort((a, b) => a.localeCompare(b)), open = openGroups();
-  const loose = S.chars.filter(c => !c.group);
-  return `${names.map(n => { const m = groups[n], on = open.includes(n); return `<div class="card cgroup ${on ? "on" : ""}">
+  if (shownGroup()) return `<div class="chars">${shownChars().map(charCard).join("")}</div>`;
+  const names = allGroupNames(), open = openGroups();
+  const loose = S.chars.filter(c => !charGroups(c).length);
+  return `${names.map(n => { const m = S.chars.filter(c => charGroups(c).includes(n)), on = open.includes(n); return `<div class="card cgroup ${on ? "on" : ""}">
       <div class="cghead" data-act="groupToggle" data-g="${esc(n)}"><span class="cgarrow">${on ? "▾" : "▸"}</span><div class="grow"><b class="cgname">${esc(n)}</b><div class="muted small">${m.length} character${m.length === 1 ? "" : "s"}</div></div>
         <div class="cgfaces">${m.map(c => c.thumb ? `<img src="${c.thumb}" title="${esc(c.name)}">` : `<span class="ph" title="${esc(c.name)}">${esc((c.name || "?").slice(0, 1))}</span>`).join("")}</div>
         <button class="ghost small" data-act="groupEdit" data-g="${esc(n)}" title="Rename or change members">✎</button></div>
@@ -202,7 +215,8 @@ function renderHome() {
   const imp = S.ui.import || {}; const st = S.settings || {};
   const syncOn = Sync.enabled();
   return `
-  <div class="card"><div class="row"><h2 style="margin:0">Your characters</h2><span class="viewtog" title="How to show your characters"><button class="small ${homeMode() === "list" ? "on" : ""}" data-act="homeMode" data-v="list" title="List">☰ List</button><button class="small ${homeMode() === "cards" ? "on" : ""}" data-act="homeMode" data-v="cards" title="Cards">🂠 Cards</button><button class="small ${homeMode() === "tiles" ? "on" : ""}" data-act="homeMode" data-v="tiles" title="Tiles">▦ Tiles</button></span><button class="right" data-act="new">+ New</button><button class="ghost" data-act="importJson">⤒ Import</button><button class="ghost" data-act="exportAll" title="Save all characters in one file (Import reads it back)">⤓ Export all</button><button class="ghost" data-act="groupEdit" data-g="" title="Put characters together in a named group">🗂 New group</button></div></div>
+  <div class="card"><div class="row"><h2 style="margin:0">Your characters</h2><span class="viewtog" title="How to show your characters"><button class="small ${homeMode() === "tiles" ? "on" : ""}" data-act="homeMode" data-v="tiles" title="Tiles">▦ Tiles</button><button class="small ${homeMode() === "cards" ? "on" : ""}" data-act="homeMode" data-v="cards" title="One row per class, scroll sideways">☷ Rows</button><button class="small ${homeMode() === "list" ? "on" : ""}" data-act="homeMode" data-v="list" title="List">☰ List</button></span><button class="right" data-act="new">+ New</button><button class="ghost" data-act="importJson">⤒ Import</button><button class="ghost" data-act="exportAll" title="Save all characters in one file (Import reads it back)">⤓ Export all</button><button class="ghost" data-act="groupEdit" data-g="" title="Put characters together in a named group">🗂 New group</button></div></div>
+  ${renderGroupFlags()}
   ${homeMode() === "cards" ? renderCharCards() : homeMode() === "tiles" ? renderCharTiles() : renderCharGroups()}
   <p class="small muted" style="margin:4px 2px 14px">${S.server ? "Characters are also saved as files in the <b>characters</b> folder on this PC." : "Characters are saved in this app on this device."} ${typeof GitSync !== "undefined" && GitSync.enabled() ? "Synced with GitHub (" + esc(GitSync.cfg().repo) + "). " : ""}To move one to another device: open it → <b>⤓ Export</b>, send the file, then <b>Import</b> it there.</p>
 

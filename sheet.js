@@ -371,19 +371,21 @@ function renderModalInner() {
 }
 
 function mGroup() {
-  const m = S.modal, others = [...new Set(S.chars.map(c => c.group).filter(g => g && g !== m.orig))];
+  const m = S.modal;
   return `<h2>${m.orig ? "Edit group" : "New group"}</h2>
-    <label>Group name<br><input id="grpname" value="${esc(m.name)}" placeholder="e.g. Red Knights" style="width:100%"></label>
-    <p class="small muted" style="margin:10px 0 4px">Characters in this group:</p>
-    <div class="grppick">${S.chars.map(c => `<label class="grprow"><input type="checkbox" data-act="grpToggle" data-id="${esc(c.id)}" ${m.ids.includes(c.id) ? "checked" : ""}>
-      ${c.thumb ? `<img src="${c.thumb}">` : `<span class="ph">🛡</span>`}<span class="grow"><b>${esc(c.name)}</b>${c.group && c.group !== m.orig ? `<span class="small muted"> · now in ${esc(c.group)}</span>` : ""}</span></label>`).join("")}</div>
-    ${others.length ? `<p class="small muted">A character can be in one group; ticking it here moves it.</p>` : ""}
-    <div class="foot">${m.orig ? `<button class="ghost" data-act="grpDelete">Ungroup all</button>` : ""}<button class="ghost" data-act="modalClose">Cancel</button><button data-act="grpSave">Save group</button></div>`;
+    <label>Group name<br><input id="grpname" value="${esc(m.name)}" placeholder="e.g. Good, Evil, Sword Coast" style="width:100%"></label>
+    <p class="small muted" style="margin:10px 0 4px">Characters in this group (a character can be in several groups):</p>
+    <div class="grppick">${S.chars.map(c => { const other = charGroups(c).filter(g => g !== m.orig); return `<label class="grprow"><input type="checkbox" data-act="grpToggle" data-id="${esc(c.id)}" ${m.ids.includes(c.id) ? "checked" : ""}>
+      ${c.thumb ? `<img src="${c.thumb}">` : `<span class="ph">🛡</span>`}<span class="grow"><b>${esc(c.name)}</b>${other.length ? `<span class="small muted"> · also in ${esc(other.join(", "))}</span>` : ""}</span></label>`; }).join("")}</div>
+    <div class="foot">${m.orig ? `<button class="ghost" data-act="grpDelete">Delete group</button>` : ""}<button class="ghost" data-act="modalClose">Cancel</button><button data-act="grpSave">Save group</button></div>`;
 }
-async function setCharGroup(ids, name) {
+// change one group's membership: ids gain group `add` (if given) and lose group `remove` (if given); other groups are kept
+async function setCharGroup(ids, remove, add) {
   for (const id of ids) {
     const c = S.char && S.char.id === id ? S.char : await DB.getChar(id); if (!c) continue;
-    c.group = name; c._updated = Date.now(); await DB.putChar(JSON.parse(JSON.stringify(c))); if (typeof Folder !== "undefined") Folder.push(c);
+    let gs = charGroups(c).filter(g => g !== remove); if (add && !gs.includes(add)) gs.push(add);
+    c.groups = gs; c.group = gs[0] || "";   // "group" kept for older app versions
+    c._updated = Date.now(); await DB.putChar(JSON.parse(JSON.stringify(c))); if (typeof Folder !== "undefined") Folder.push(c);
   }
   Sync.soon(); await loadChars();
 }
@@ -614,26 +616,29 @@ const ACT = {
   energyTap: () => { S.mtab = "combat"; render(); document.querySelector(".hpbox")?.scrollIntoView({ behavior: "smooth", block: "center" }); },
   new: async () => { S.char = newChar(); await save(true); S.view = "builder"; S.tab = "basics"; render(); },
   open: el => openChar(el.dataset.id),
-  homeMode: el => { try { localStorage.setItem("homeMode", el.dataset.v); } catch (e) { } render(); },
-  ccScroll: el => { const t = document.getElementById("cctrack"); if (t) t.scrollBy({ left: +el.dataset.d * Math.max(200, t.clientWidth * 0.8), behavior: "smooth" }); },
+  homeMode: el => { try { localStorage.setItem("homeView", el.dataset.v); } catch (e) { } render(); },
+  showGroup: el => { try { localStorage.setItem("homeGroup", el.dataset.g || ""); } catch (e) { } render(); },
+  ccScroll: el => { const t = document.getElementById("crtrack" + el.dataset.row); if (t) t.scrollBy({ left: +el.dataset.d * Math.max(200, t.clientWidth * 0.8), behavior: "smooth" }); },
   dsRoll: () => Dice.ask({ kind: "d20", title: "Death saving throw", mod: fxBonus(S.char, "death"), onDone: applyDeathSave }),
   dsTap: el => { const P = S.char.play, k = el.dataset.k, i = +el.dataset.i; P.ds[k] = P.ds[k] > i ? i : i + 1; save(); render(); },
   spFilter: el => { S.ui.spf = el.dataset.f; render(); },
   bspClear: () => { S.ui.bspf = S.ui.bspd = S.ui.bspr = ""; render(); },
   spFilterClear: () => { S.ui.spf = ""; S.ui.spd = ""; S.ui.spr = ""; render(); },
   groupToggle: (el, e) => { if (e.target.closest("[data-act=groupEdit]")) return; const g = el.dataset.g, o = openGroups(); const i = o.indexOf(g); i >= 0 ? o.splice(i, 1) : o.push(g); try { localStorage.setItem("openGroups", JSON.stringify(o)); } catch (x) { } render(); },
-  groupEdit: (el, e) => { e?.stopPropagation(); const g = el.dataset.g || ""; openModal({ type: "group", orig: g, name: g, ids: S.chars.filter(c => g && c.group === g).map(c => c.id) }); },
+  groupEdit: (el, e) => { e?.stopPropagation(); const g = el.dataset.g || ""; openModal({ type: "group", orig: g, name: g, ids: S.chars.filter(c => g && charGroups(c).includes(g)).map(c => c.id) }); },
   grpSave: async () => {
     const m = S.modal, name = $("#grpname").value.trim();
     if (!name) return toast("Give the group a name");
     if (!m.ids.length) return toast("Tick at least one character");
-    const before = S.chars.filter(c => m.orig && c.group === m.orig && !m.ids.includes(c.id)).map(c => c.id);
-    await setCharGroup(before, ""); await setCharGroup(m.ids, name);
-    const o = openGroups().filter(g => g !== m.orig); o.push(name); try { localStorage.setItem("openGroups", JSON.stringify(o)); } catch (x) { }
+    const was = m.orig ? S.chars.filter(c => charGroups(c).includes(m.orig)).map(c => c.id) : [];
+    const out = was.filter(id => !m.ids.includes(id)), changed = m.ids.filter(id => !was.includes(id) || m.orig !== name);
+    if (out.length) await setCharGroup(out, m.orig, "");
+    if (changed.length) await setCharGroup(changed, m.orig, name);
+    const o = openGroups().filter(g => g !== m.orig); o.push(name); try { localStorage.setItem("openGroups", JSON.stringify(o)); if (m.orig && localStorage.getItem("homeGroup") === m.orig) localStorage.setItem("homeGroup", name); } catch (x) { }
     closeModal(); render(); toast("Group saved");
   },
-  grpDelete: async () => { const m = S.modal; if (!confirm(`Remove the group "${m.orig}"? The characters stay, they just aren't grouped any more.`)) return;
-    await setCharGroup(S.chars.filter(c => c.group === m.orig).map(c => c.id), ""); closeModal(); render(); },
+  grpDelete: async () => { const m = S.modal; if (!confirm(`Delete the group "${m.orig}"? The characters stay, they just aren't in this group any more.`)) return;
+    await setCharGroup(S.chars.filter(c => charGroups(c).includes(m.orig)).map(c => c.id), m.orig, ""); closeModal(); render(); },
   view: el => { S.view = el.dataset.v; render(); window.scrollTo(0, 0); },
   tab: el => { S.tab = el.dataset.t; render(); window.scrollTo(0, 0); },
   sheetTab: el => { S.sheetTab = el.dataset.k; render(); },
