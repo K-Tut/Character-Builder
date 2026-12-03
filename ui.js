@@ -1,4 +1,4 @@
-const APP_VERSION = "2026-12-03b";
+const APP_VERSION = "2026-12-03c";
 "use strict";
 /* ============ UI: state, binding, home, builder ============ */
 
@@ -83,10 +83,15 @@ function pickImage(cb, maxSize = 900) {
 }
 
 // ---------- render dispatch ----------
+// keep scroll positions across a re-render: elements with data-sk, plus every scrolled box inside the open window (modal)
 function keepScroll(fn) {
-  const m = {}; document.querySelectorAll("[data-sk]").forEach(e => m[e.dataset.sk] = e.scrollTop);
+  const key = (e, i) => e.dataset.sk || e.id || (String(e.className || "").trim().split(/\s+/)[0] || e.tagName) + ":" + i;
+  const scan = () => { const out = [], seen = {}; document.querySelectorAll("[data-sk]").forEach(e => out.push(e));
+    const box = document.getElementById("modal-box"); if (box && !box.closest(".hidden")) box.querySelectorAll("*").forEach(e => { if (e.scrollHeight > e.clientHeight + 2 && !e.dataset.sk) out.push(e); });
+    return out.map(e => { const c = String(e.className || "").trim().split(/\s+/)[0] || e.tagName; seen[c] = (seen[c] || 0) + 1; return [key(e, seen[c]), e]; }); };
+  const m = {}; scan().forEach(([k, e]) => { if (e.scrollTop) m[k] = e.scrollTop; });
   fn();
-  document.querySelectorAll("[data-sk]").forEach(e => { if (m[e.dataset.sk] != null) e.scrollTop = m[e.dataset.sk]; });
+  scan().forEach(([k, e]) => { if (m[k] != null) e.scrollTop = m[k]; });
 }
 function render() { keepScroll(renderInner); }
 function renderInner() {
@@ -172,8 +177,8 @@ function renderGroupFlags() {
     ${g && g !== "__none" ? `<button class="ghost small gfedit" data-act="groupEdit" data-g="${esc(g)}" title="Rename this group or change who is in it">✎ Edit group</button>` : ""}</div>`;
 }
 // one tile (picture, name, class · level); used by the tile view and the class rows
-function charTile(c) { const img = c.portrait || c.thumb;
-  return `<div class="ctwrap" data-act="open" data-id="${esc(c.id)}" title="${esc(c.name || "")}"><div class="ctile">${img ? portraitCollage(c.portrait ? c : { portrait: img }, "") : `<div class="ccph">🛡</div>`}
+function charTile(c, pick) { const img = c.portrait || c.thumb;
+  return `<div class="ctwrap ${pick ? "tpick" + (pick.on ? " on" : "") : ""}" data-act="${pick ? "grpTile" : "open"}" data-id="${esc(c.id)}" title="${esc(c.name || "")}"><div class="ctile">${pick ? `<span class="pickmark">✓</span>` : ""}${img ? portraitCollage(c.portrait ? c : { portrait: img }, "") : `<div class="ccph">🛡</div>`}
     <span class="ctcls ctname">${esc(c.name || "")}</span><span class="ctcls">${esc(c.cls ? c.cls + (c.multi ? " +" : "") : "—")} · ${c.lvl}</span></div></div>`; }
 // class rows: one row of tiles per class, each row scrolls sideways when it has more than fit
 function renderCharCards() {

@@ -374,9 +374,8 @@ function mGroup() {
   const m = S.modal;
   return `<h2>${m.orig ? "Edit group" : "New group"}</h2>
     <label>Group name<br><input id="grpname" value="${esc(m.name)}" placeholder="e.g. Good, Evil, Sword Coast" style="width:100%"></label>
-    <p class="small muted" style="margin:10px 0 4px">Characters in this group (a character can be in several groups):</p>
-    <div class="grppick">${S.chars.map(c => { const other = charGroups(c).filter(g => g !== m.orig); return `<label class="grprow"><input type="checkbox" data-act="grpToggle" data-id="${esc(c.id)}" ${m.ids.includes(c.id) ? "checked" : ""}>
-      ${c.thumb ? `<img src="${c.thumb}">` : `<span class="ph">🛡</span>`}<span class="grow"><b>${esc(c.name)}</b>${other.length ? `<span class="small muted"> · also in ${esc(other.join(", "))}</span>` : ""}</span></label>`; }).join("")}</div>
+    <p class="small muted" style="margin:10px 0 4px">Tap the characters that belong in this group — <b id="grpcount">${m.ids.length}</b> selected (a character can be in several groups).</p>
+    <div class="ctiles grptiles" data-sk="grppick">${S.chars.map(c => charTile(c, { on: m.ids.includes(c.id) })).join("")}</div>
     <div class="foot">${m.orig ? `<button class="ghost" data-act="grpDelete">Delete group</button>` : ""}<button class="ghost" data-act="modalClose">Cancel</button><button data-act="grpSave">Save group</button></div>`;
 }
 // change one group's membership: ids gain group `add` (if given) and lose group `remove` (if given); other groups are kept
@@ -646,6 +645,8 @@ const ACT = {
   spFilterClear: () => { S.ui.spf = ""; S.ui.spd = ""; S.ui.spr = ""; render(); },
   groupToggle: (el, e) => { if (e.target.closest("[data-act=groupEdit]")) return; const g = el.dataset.g, o = openGroups(); const i = o.indexOf(g); i >= 0 ? o.splice(i, 1) : o.push(g); try { localStorage.setItem("openGroups", JSON.stringify(o)); } catch (x) { } render(); },
   groupEdit: (el, e) => { e?.stopPropagation(); const g = el.dataset.g || ""; openModal({ type: "group", orig: g, name: g, ids: S.chars.filter(c => g && charGroups(c).includes(g)).map(c => c.id) }); },
+  grpTile: el => { const m = S.modal, id = el.dataset.id, on = !m.ids.includes(id); m.name = $("#grpname")?.value ?? m.name;
+    m.ids = on ? [...m.ids, id] : m.ids.filter(x => x !== id); el.classList.toggle("on", on); const n = $("#grpcount"); if (n) n.textContent = m.ids.length; },
   grpSave: async () => {
     const m = S.modal, name = $("#grpname").value.trim();
     if (!name) return toast("Give the group a name");

@@ -793,3 +793,12 @@ body.hasenergy main { padding-left: 46px; }
 @keyframes acidgrow { 0% { transform: scale(0); } 18% { transform: scale(.35); } 100% { transform: scale(1); } }
 @keyframes acidfade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes fizz { 0% { opacity: 0; transform: scale(.3) translateY(0); } 30% { opacity: 1; transform: scale(1) translateY(-4px); } 100% { opacity: 0; transform: scale(1.6) translateY(-14px); } }
+
+/* picking characters for a group: tap tiles like photos */
+.grptiles { max-height: 56vh; overflow: auto; padding: 4px; margin: 0; }
+.ctwrap.tpick .ctile { transition: transform .12s, box-shadow .12s; }
+.ctwrap.tpick:not(.on) .ctile { filter: saturate(.6) brightness(.8); }
+.ctwrap.tpick.on .ctile { transform: scale(.92); box-shadow: 0 0 0 3px var(--accent); }
+.pickmark { position: absolute; z-index: 2; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 700;
+  border: 2px solid #fff; background: rgba(0,0,0,.35); color: transparent; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.ctwrap.tpick.on .pickmark { background: var(--accent); color: #fff; }
