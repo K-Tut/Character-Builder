@@ -86,6 +86,13 @@ function lookup(name, slugs = [], fb = "") {
 }
 // used when no rules text is loaded: tells cantrips from levelled spells for species magic
 const KNOWN_CANTRIPS = new Set(["acid splash", "blade ward", "booming blade", "chill touch", "control flames", "create bonfire", "dancing lights", "druidcraft", "eldritch blast", "elementalism", "fire bolt", "friends", "frostbite", "green flame blade", "guidance", "gust", "infestation", "light", "lightning lure", "mage hand", "magic stone", "mending", "message", "mind sliver", "minor illusion", "mold earth", "poison spray", "prestidigitation", "primal savagery", "produce flame", "ray of frost", "resistance", "sacred flame", "shape water", "shillelagh", "shocking grasp", "sorcerous burst", "spare the dying", "starry wisp", "sword burst", "thaumaturgy", "thorn whip", "thunderclap", "toll the dead", "true strike", "vicious mockery", "word of radiance"]);
+// a copied/edited spell keeps the rules of its original ("Divine Smite (homebrew)" still smites)
+function spellBaseOf(name) { const si = spellInfo(name); if (si?.base) return si.base; const m = String(name || "").match(/^(.*) \((homebrew|copy)\)$/i); return m ? m[1] : ""; }
+// damage type of a homebrew copy: the one picked in the editor, else the first damage type in its text
+function spellDType(name, fallback) { const si = spellInfo(name); if (!si || !(si.base || spellBaseOf(name))) return fallback; return si.dtype || (typeof dtFrom === "function" && dtFrom(si.text)) || fallback; }
+// the names on this character that work like `rule` (the spell itself and its copies)
+function spellsLike(c, D, rule) { const r = norm(rule), out = [];
+  D.alwaysSpells.concat(c.spells).forEach(s => { const n = s.name; if (out.some(x => norm(x) === norm(n))) return; if (norm(n) === r || norm(spellBaseOf(n)) === r) out.push(n); }); return out; }
 function spellInfo(name) { return S.idx.spell[norm(name)] || (S.char?.homebrewSpells || {})[norm(name)] || null; }
 function classSlug(cls) { return S.wiki.pages[cls + ":main"] ? cls + ":main" : findPage(cls, CLASSES[cls].name); }
 function subclassSlug(cls, sub) { const sc = CLASSES[cls].subclasses[sub]; if (!sc) return null;

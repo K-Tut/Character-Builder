@@ -51,11 +51,12 @@ const SUMMONS = {
         : { name: "Claws", hit: atk, parts: [{ f: `1d8+${3 + L}`, type: "slashing" }], note: "melee, reach 5 ft · afterwards it can teleport up to 30 ft" }].map(a => ({ ...a, note: a.note + ` · Multiattack: ${half(L)}` })) }) }
 };
 // each summoning spell can be "cast" like a buff: it stays on you (Concentration) and brings its creature along as a companion
+const sumInfo = n => SUMMONS[n] || (typeof spellBaseOf === "function" ? SUMMONS[spellBaseOf(n)] : undefined);   // homebrew copies summon like the original
 for (const [n, T] of Object.entries(SUMMONS)) BUFFS[n] = { min: 60, conc: true, summon: true, note: `Summons a ${T.label} — it appears as a companion bubble on your portrait.`, modes: Object.fromEntries(T.opts.map(o => [o, {}])) };
 // companions that come from summoning spells you are concentrating on
 function summonCompanions(c) {
-  return (c.play?.buffs || []).filter(b => b.target === "self" && SUMMONS[b.spell]).map(b => {
-    const T = SUMMONS[b.spell], key = "sum:" + b.id, st = (c.comps ||= {})[key] ||= {}, L = Math.max(T.base, b.lvl || T.base), m = b.mode || T.opts[0];
+  return (c.play?.buffs || []).filter(b => b.target === "self" && sumInfo(b.spell)).map(b => {
+    const T = sumInfo(b.spell), key = "sum:" + b.id, st = (c.comps ||= {})[key] ||= {}, L = Math.max(T.base, b.lvl || T.base), m = b.mode || T.opts[0];
     const s = { ...T.stat(L, m, b.atk ?? 5, b.dc ?? 13), extra: T.stat(L, m, b.atk ?? 5, b.dc ?? 13).extra || "" };
     s.traits = (s.traits || []).concat([["Summoned", `Lasts while you concentrate (up to 1 hour). It shares your Initiative but takes its turn right after yours, obeys your commands and takes the Dodge action if you give none. It vanishes at 0 HP or when the spell ends.`]]);
     return { key, label: T.label + " (" + b.spell + ", level " + L + ")", icon: T.icon, st, s, name: "Summoned " + T.short + " (" + m + ")", summon: true };
