@@ -1,4 +1,4 @@
-const APP_VERSION = "2026-12-03c";
+const APP_VERSION = "2026-12-03d";
 "use strict";
 /* ============ UI: state, binding, home, builder ============ */
 
@@ -177,7 +177,7 @@ function renderGroupFlags() {
     ${g && g !== "__none" ? `<button class="ghost small gfedit" data-act="groupEdit" data-g="${esc(g)}" title="Rename this group or change who is in it">✎ Edit group</button>` : ""}</div>`;
 }
 // one tile (picture, name, class · level); used by the tile view and the class rows
-function charTile(c, pick) { const img = c.portrait || c.thumb;
+function charTile(c, pick) { const img = c.portrait || c.thumb; if (typeof pick !== "object") pick = null;   // .map(charTile) passes the index
   return `<div class="ctwrap ${pick ? "tpick" + (pick.on ? " on" : "") : ""}" data-act="${pick ? "grpTile" : "open"}" data-id="${esc(c.id)}" title="${esc(c.name || "")}"><div class="ctile">${pick ? `<span class="pickmark">✓</span>` : ""}${img ? portraitCollage(c.portrait ? c : { portrait: img }, "") : `<div class="ccph">🛡</div>`}
     <span class="ctcls ctname">${esc(c.name || "")}</span><span class="ctcls">${esc(c.cls ? c.cls + (c.multi ? " +" : "") : "—")} · ${c.lvl}</span></div></div>`; }
 // class rows: one row of tiles per class, each row scrolls sideways when it has more than fit
