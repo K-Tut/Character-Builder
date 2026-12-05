@@ -1,4 +1,4 @@
-const APP_VERSION = "2026-12-04a";
+const APP_VERSION = "2026-12-05a";
 "use strict";
 /* ============ UI: state, binding, home, builder ============ */
 
@@ -737,6 +737,7 @@ function mSpellEdit() {
       <label class="chk"><input type="checkbox" id="se_conc" ${d.conc ? "checked" : ""}> Concentration</label>
       <label class="chk"><input type="checkbox" id="se_ritual" ${d.ritual ? "checked" : ""}> Ritual</label>
       <label>Works like <span class="small muted">(rules in the app)</span><input id="se_base" value="${esc(d.base || "")}" list="se_bases" placeholder="e.g. Divine Smite"></label>
+      <label>Casts per Long Rest<select id="se_limit"><option value="">unlimited (normal)</option><option value="mod" ${d.limit === "mod" ? "selected" : ""}>= spellcasting modifier</option>${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${String(d.limit) === String(n) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       <label>Damage type<select id="se_dtype"><option value="">from the description</option>${DMG_TYPES.map(t => `<option value="${t.toLowerCase()}" ${d.dtype === t.toLowerCase() ? "selected" : ""}>${t}</option>`).join("")}</select></label>
     </div>
     <datalist id="se_bases">${[...new Set(SMITES.map(x => x[0]).concat(Object.keys(BUFFS)))].map(n => `<option>${esc(n)}</option>`).join("")}</datalist>
@@ -750,7 +751,7 @@ function readSpellForm() {
   const d = S.modal.d, v = id => document.getElementById(id);
   Object.assign(d, { name: v("se_name").value.trim(), level: +v("se_level").value, school: v("se_school").value, time: v("se_time").value.trim(), range: v("se_range").value.trim(),
     comp: v("se_comp").value.trim(), dur: v("se_dur").value.trim(), conc: v("se_conc").checked, ritual: v("se_ritual").checked, classes: [...document.querySelectorAll(".se_cls:checked")].map(x => x.value), text: v("se_text").value,
-    base: (v("se_base")?.value || "").trim(), dtype: v("se_dtype")?.value || "" });
+    base: (v("se_base")?.value || "").trim(), dtype: v("se_dtype")?.value || "", limit: v("se_limit")?.value || "" });
   return d;
 }
 const SPELL_ACT = {   // merged into ACT in sheet.js

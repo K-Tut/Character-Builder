@@ -100,6 +100,13 @@ function stripOptions(txt, kids) {
   const names = kids.map(k => k.name.toLowerCase());
   return String(txt || "").split("\n").filter(l => { const t = l.trim().replace(/^[•*-]\s*/, "").toLowerCase(); return !names.some(n => t.startsWith(n + ".") || t.startsWith(n + ":") || t.startsWith(n + " (")); }).join("\n");
 }
+// limited casts of a spell (Guidance (limited), Spellfire Spark's Bonus-Action Sacred Flame …)
+function spellUsesUI(name, c, D) {
+  const U = D.spellUses?.[norm(name)]; if (!U) return "";
+  const used = +c.play.used[U.key] || 0, left = Math.max(0, U.max - used), isBuff = !!buffInfo(name);
+  return `<div class="row small spuses" style="margin-bottom:8px;align-items:center;gap:8px"><b>⚡ ${esc(U.label)}:</b> ${pips(U.key, U.max, used)}
+    ${isBuff ? `<span class="muted">${left ? "casting uses one" : "none left — regain after a Long Rest"}</span>` : `<button class="small" data-act="spUse" data-k="${U.key}" data-n="${esc(name)}" ${left ? "" : "disabled"}>Use one (${left} left)</button>`}</div>`;
+}
 function castButtons(name, l, c, D) {
   const BI = buffInfo(name); if (!BI) return "";
   if (BI.summon) { l = isNaN(+l) ? ((c.spells || []).find(x => x.name === name)?.level ?? 1) : +l; return `<div class="row" style="margin-bottom:8px"><button class="small" data-act="castOpen" data-n="${esc(name)}" data-l="${+l || 0}" data-t="self">✨ Cast — summon</button></div>`; }
@@ -354,7 +361,7 @@ function sheetSpells(c, D) {
   for (const l of Object.keys(groups).sort((a, b) => (a === "?" ? 99 : a) - (b === "?" ? 99 : b))) {
     h += `<h3 style="margin-top:12px">${l === "?" ? "Other spells" : +l ? "Level " + l : "Cantrips"}</h3>`;
     h += groups[l].sort((a, b) => a.name.localeCompare(b.name)).map(s => `<div class="spell"><div class="h" data-act="toggleOpen"><b style="flex:1">${esc(s.name)}</b>${s.si?.school ? `<span class="tag school">${esc(s.si.school)}</span>` : ""}${s.si?.conc ? '<span class="tag">C</span>' : ""}${s.si?.ritual ? '<span class="tag">R</span>' : ""}${actTag(actKind("", s.si?.time))}<span class="muted small">${esc(s.si?.time || "")}${s.si?.range ? " · " + esc(s.si.range) : ""}</span><span class="tag">${esc(s.src)}${s.always ? " ★" : ""}</span>${freePips(s.name, D, c)}</div>
-      <div class="body hidden">${castButtons(s.name, l, c, D)}${s.si ? `<div class="meta">${esc([s.si.time && "Casting time: " + s.si.time, s.si.range && "Range: " + s.si.range, s.si.comp && "Components: " + s.si.comp, s.si.dur && "Duration: " + s.si.dur].filter(Boolean).join(" · "))}</div><div class="desc">${diceLinks(para(s.si.text), s.name)}</div>` : '<span class="muted small">No description imported.</span>'}${+l ? freeToggle(s.name, D, c) : ""}</div></div>`).join("");
+      <div class="body hidden">${spellUsesUI(s.name, c, D)}${castButtons(s.name, l, c, D)}${s.si ? `<div class="meta">${esc([s.si.time && "Casting time: " + s.si.time, s.si.range && "Range: " + s.si.range, s.si.comp && "Components: " + s.si.comp, s.si.dur && "Duration: " + s.si.dur].filter(Boolean).join(" · "))}</div><div class="desc">${diceLinks(para(s.si.text), s.name)}</div>` : '<span class="muted small">No description imported.</span>'}${+l ? freeToggle(s.name, D, c) : ""}</div></div>`).join("");
   }
   return h;
 }
@@ -842,6 +849,8 @@ const ACT = {
     if (el.dataset.k === "hit") Dice.ask({ kind: "d20", title: a.name + " attack", mod: a.hit, then: dmg, suggest: adv.length ? "adv" : "", why: adv.join(" · "), ammo, gun });
     else { const am = ammo && ammo.list.find(x => x.special && x.name === ammo.sel); Dice.ask({ kind: "dmg", ...(am ? withAmmo(dmg, am) : dmg) }); } },
   wpnOffT: (el, e) => { e.preventDefault(); e.stopPropagation(); const w = S.char.weapons[+el.dataset.i]; if (!w) return; delete w.offhand; w.name = w.name.replace(/ \(off-hand\)$/, ""); save(); render(); toast(w.name + ": main hand again"); },
+  spUse: (el, e) => { e?.stopPropagation(); const c = S.char, D = derive(c), U = Object.values(D.spellUses || {}).find(u => u.key === el.dataset.k); if (!U) return;
+    if ((+c.play.used[U.key] || 0) >= U.max) return toast("No uses left"); c.play.used[U.key] = (+c.play.used[U.key] || 0) + 1; save(); render(); toast(el.dataset.n + ": " + (U.max - c.play.used[U.key]) + " left"); },
   sanguine: (el, e) => { e?.stopPropagation(); sanguineFeast(); },
   gunReload: (el, e) => { e?.stopPropagation(); const P = S.char.play; (P.mag ||= {})[+el.dataset.i] = 0; save(); render(); toast("Reloaded"); },
   gunSet: (el, e) => { e?.preventDefault(); S.ui.gunSet = S.ui.gunSet === +el.dataset.i ? null : +el.dataset.i; render(); },

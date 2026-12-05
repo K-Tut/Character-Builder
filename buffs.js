@@ -209,6 +209,7 @@ const BUFF_ACT = {
   castOpen: (el, e) => { e?.stopPropagation(); openModal({ type: "cast", spell: el.dataset.n, level: +el.dataset.l || 1, target: el.dataset.t || "self", mode: "" }); },
   castGo: () => {
     const c = S.char, D = derive(c), M = S.modal, P = c.play, B = buffInfo(M.spell), si = spellInfo(M.spell), base = si?.level ?? M.level ?? 1;
+    const U = D.spellUses?.[norm(M.spell)]; if (U?.spend) { if ((+P.used[U.key] || 0) >= U.max) return toast("No casts of " + M.spell + " left — regain them after a Long Rest"); P.used[U.key] = (+P.used[U.key] || 0) + 1; }
     const v = document.getElementById("cast_slot")?.value || "none"; let lvl = base;
     if (v.startsWith("slot:")) { lvl = +v.slice(5); P.slots[lvl] = (P.slots[lvl] || 0) + 1; }
     else if (v === "pact") { lvl = D.pact.lvl; P.pact = (+P.pact || 0) + 1; }

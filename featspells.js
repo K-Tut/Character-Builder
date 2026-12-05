@@ -9,6 +9,7 @@ const FEAT_SPELLS = {
   "Telepathic": { fixed: ["Detect Thoughts"], freeFixed: true },
   "Familiar Friend": { fixed: ["Find Familiar"], freeFixed: true },
   "Telekinetic": { fixed: ["Mage Hand"] },
+  "Spellfire Spark": { fixed: ["Sacred Flame"], castAbil: ["int", "wis", "cha"] },
   "Ritual Caster": { slots: D => Array.from({ length: Math.max(1, D.pb) }, (_, i) => ({ key: "r" + i, lvl: 1, ritual: true, label: "Level 1 Ritual spell" })) },
   "Artificer Initiate": { slots: [{ key: "c1", lvl: 0, list: "artificer", label: "Artificer cantrip" }, { key: "s1", lvl: 1, list: "artificer", label: "Level 1 Artificer spell", free: true }] }
 };
@@ -36,6 +37,7 @@ function featSpellUI(path, f, D) {
   const list = featSpellList(f, path), ch = f.picks?.spells || {}, open = S.ui.fsOpen;
   const needList = featSpellSlots(spec, D).some(s => s.list === "$list");
   let h = `<div class="featspells"><b class="small">Spells from this feat</b>`;
+  if (spec.castAbil) { const cur = f.picks?.castAbil || ""; h += `<div class="small" style="margin:4px 0">Spellcasting ability: ${spec.castAbil.map(a => `<label style="margin-right:10px"><input type="radio" name="fsab_${esc(path)}" data-act="featCastAbil" data-p="${esc(path)}" value="${a}" ${cur === a ? "checked" : ""}> ${ABILITY_NAMES[a]}</label>`).join("")}${cur ? "" : '<span class="muted">(not chosen: the highest is used)</span>'}</div>`; }
   if (spec.fixed) h += `<div class="small" style="margin:4px 0">Always prepared: ${spec.fixed.map(n => `<span class="chip">${esc(n)}</span>`).join("")}${spec.freeFixed ? ' <span class="muted">· free cast 1× per Long Rest</span>' : ""}</div>`;
   if (needList && !list) return h + `<p class="small muted">Choose the spell list above first.</p></div>`;
   featSpellSlots(spec, D).forEach(sl => {
@@ -59,5 +61,6 @@ const FS_ACT = {
 };
 const FS_CHG = {
   featSpell: el => { setPath(target(), el.dataset.p + ".picks.spells." + el.dataset.k, el.value); S.ui.fsOpen = null; },
+  featCastAbil: el => { setPath(target(), el.dataset.p + ".picks.castAbil", el.value); },
   featSpellTxt: el => { setPath(target(), el.dataset.p + ".picks.spells." + el.dataset.k, el.value.trim()); }
 };

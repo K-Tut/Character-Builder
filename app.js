@@ -37,6 +37,10 @@ function headingKeys(t) {
   if (base.includes(":")) keys.add(norm(base.split(":").pop()));
   return [...keys].filter(Boolean);
 }
+const HB_VARIANTS = [
+  { name: "Guidance (limited)", base: "Guidance", limit: "mod", note: "House rule version: works exactly like Guidance, but you can cast it only a number of times equal to your spellcasting ability modifier (minimum 1). You regain all uses when you finish a Long Rest.",
+    fallback: { level: 0, school: "Divination", time: "Action", range: "Touch", comp: "V, S", dur: "Concentration, up to 1 minute", conc: true, classes: ["cleric", "druid", "artificer"], text: "" } }
+];
 function buildIndex() {
   const idx = { sec: {}, pages: {}, spell: {}, spellList: [] };
   const fromSlug = slug => slug.split(":").pop().split("-").map((w, i) => i && ["of", "the", "and", "or", "in", "to", "a", "with", "from"].includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
@@ -53,6 +57,9 @@ function buildIndex() {
     if (!s.name) s.name = fromSlug(slug);
     idx.spell[norm(s.name)] = s; idx.spellList.push(s);
   }
+  // house-rule variants that ship with the app (built from the imported original, so no book text lives in the app)
+  for (const v of HB_VARIANTS) { const k = norm(v.name); if (idx.spell[k]) continue; const o = idx.spell[norm(v.base)] || v.fallback;
+    const s = { ...o, ...v, text: (o.text ? o.text + "\n\n" : "") + v.note, variant: true }; delete s.fallback; idx.spell[k] = s; idx.spellList.push(s); }
   for (const s of S.customSpells || []) { const o = { ...s, custom: true }; const k = norm(o.name); if (idx.spell[k]) idx.spellList = idx.spellList.filter(x => norm(x.name) !== k); idx.spell[k] = o; idx.spellList.push(o); }
   idx.spellList.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
   S.idx = idx; idx.feats = null;
@@ -446,7 +453,8 @@ function derive(c) {
   (c.weapons || []).concat(c.items || []).forEach(it => { if (it.freeSpell && !D.alwaysSpells.some(x => norm(x.name) === norm(it.freeSpell))) D.alwaysSpells.push({ name: it.freeSpell, cls: "feat", src: it.name }); });
   // spells from feats (Magic Initiate, Fey Touched, Shadow Touched …)
   D.featSpells = []; D.featCasters = [];
-  D.feats.forEach(f => { if (typeof FEAT_SPELLS === "undefined" || !FEAT_SPELLS[f.name]) return; const ab = f.picks?.abil || f.abil; if (!ab || !D.mod[ab]?.toString) return;
+  D.feats.forEach(f => { if (typeof FEAT_SPELLS === "undefined" || !FEAT_SPELLS[f.name]) return; const sp = FEAT_SPELLS[f.name];
+    const ab = sp.castAbil ? (sp.castAbil.includes(f.picks?.castAbil) ? f.picks.castAbil : sp.castAbil.slice().sort((a, b) => D.mod[b] - D.mod[a])[0]) : (f.picks?.abil || f.abil); if (!ab || !D.mod[ab]?.toString) return;
     const name = f.name + (f.picks?.list ? " (" + f.picks.list + ")" : ""); if (!D.featCasters.some(x => x.name === name)) D.featCasters.push({ name, ability: ab, dc: 8 + D.pb + D.mod[ab], atk: D.pb + D.mod[ab] }); });
   if (typeof featSpellsFor === "function") D.feats.forEach(f => featSpellsFor(f, D).forEach(s => { D.featSpells.push({ ...s, src: f.name }); if (!D.alwaysSpells.some(x => norm(x.name) === norm(s.name))) D.alwaysSpells.push({ name: s.name, cls: "feat", src: f.name + (f.picks?.list ? " (" + f.picks.list + ")" : "") }); }));
 
@@ -493,6 +501,17 @@ function derive(c) {
   (D.featSpells || []).forEach(s => { if (s.free) { const si = spellInfo(s.name); if (!si || si.level > 0) addFree(s.name, s.src, s.src); } });
   (c.weapons || []).concat(c.items || []).forEach(it => { if (it.freeSpell) addFree(it.freeSpell, it.name, it.name); });
   fxApply(c, D, "resources");
+  // spells you can cast only x times per Long Rest (house-rule variants, own spells with a limit)
+  D.spellUses = {};
+  { const seen = new Set();
+    c.spells.map(s => ({ name: s.name, cls: s.cls })).concat(D.alwaysSpells.map(s => ({ name: s.name, cls: s.cls }))).forEach(({ name, cls }) => {
+      const si = spellInfo(name), k = norm(name); if (!si?.limit || seen.has(k)) return; seen.add(k);
+      const cs = D.casters.find(x => x.cls === cls), ab = cs?.ability || (D.casters[0]?.ability) || "wis";
+      const max = si.limit === "mod" ? Math.max(1, D.mod[ab]) : Math.max(1, +si.limit || 1), key = "splim_" + k.replace(/[^a-z0-9]+/g, "_");
+      D.resources.push({ key, name: name + " — casts", max, reset: "LR", feature: name, note: si.limit === "mod" ? ABILITY_NAMES[ab] + " modifier per Long Rest" : "per Long Rest" });
+      D.spellUses[k] = { key, max, label: "Casts left", spend: true }; }); }
+  // Spellfire Spark: Sacred Flame as a Bonus Action, PB times per Long Rest
+  if (D.feats.some(f => f.name === "Spellfire Spark")) D.spellUses[norm("Sacred Flame")] = { key: (D.resources.find(r => r.name === "Spellfire Flame") || {}).key || "feat_spellfire spark", max: D.pb, label: "As a Bonus Action (Spellfire Spark)" };
   // own weapons with limited extra damage (e.g. poison dagger: +1d4 poison, 3× per Long Rest)
   (c.weapons || []).forEach(w => { const u = +w.cond?.uses; if (!u || !w.cond.dice) return; const key = wpnCondKey(w); if (D.resources.some(r => r.key === key)) return;
     D.resources.push({ key, name: w.name + ": +" + w.cond.dice, max: u, reset: "LR", feature: w.name, src: w.name, note: w.cond.note ? "when " + w.cond.note : "" }); });

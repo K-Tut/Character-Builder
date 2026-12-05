@@ -497,6 +497,7 @@ const FEATS = {
   "Crafter": { cat: "origin", picks: [{ key: "tools", label: "Artisan's Tools (3)", count: 3, opts: "artisanTools" }] },
   "Healer": { cat: "origin" },
   "Lucky": { cat: "origin", res: { name: "Luck Points", reset: "LR", n: (l, c) => c.pb } },
+  "Spellfire Spark": { cat: "origin", res: { name: "Spellfire Flame", reset: "LR", n: (l, c) => c.pb, note: "cast Sacred Flame as a Bonus Action" } },
   "Bloodlust": { cat: "general", abil: ["str", "dex", "con"], hdMin: () => 3, res: { name: "Sanguine Feast", reset: "LR", n: (l, c) => c.pb, note: "on a hit vs a Bloodied creature: spend a Hit Die, heal" } },
   "Magic Initiate": { cat: "origin", repeat: true, picks: [{ key: "list", label: "Spell list", opts: ["Cleric", "Druid", "Wizard"] }, { key: "abil", label: "Spellcasting ability", opts: ["int", "wis", "cha"] }] },
   "Musician": { cat: "origin", picks: [{ key: "tools", label: "Musical Instruments (3)", count: 3, opts: ["Bagpipes", "Drum", "Dulcimer", "Flute", "Horn", "Lute", "Lyre", "Pan Flute", "Shawm", "Viol"] }] },
