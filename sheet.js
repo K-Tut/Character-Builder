@@ -154,6 +154,7 @@ function damageRiders(c, D, a) {
     if (melee || own) spellsLike(c, D, name).filter(x => norm(x) !== norm(name)).forEach(hb => out.push({ name: hb, spell: true, lvl: spellInfo(hb)?.level || lvl, n, s, per, type: spellDType(hb, type), freeKey: D.freeCast[norm(hb)] })); });
   if (melee && inv.includes("Eldritch Smite") && D.pact) out.push({ name: "Eldritch Smite", spell: true, pactOnly: true, lvl: 1, n: 2, s: 8, per: 1, type: "force", note: "target can be knocked Prone" });
   if (W && D.subs.ranger === CLASSES.ranger.subclasses.winterwalker && (D.cls.ranger || 0) >= 3) out.push({ name: "Polar Strikes", n: 1, s: D.cls.ranger >= 11 ? 6 : 4, type: wwType(D).toLowerCase(), note: "once per turn on a weapon hit" });
+  if (typeof gsRiders === "function") out.push(...gsRiders(c, D, a, melee, T));
   if (W && D.resources.some(r => r.key === "dreadful")) out.push({ name: "Dreadful Strike", n: 2, s: (D.cls.ranger || 0) >= 11 ? 8 : 6, type: "psychic", res: "dreadful", note: "Dread Ambusher · once per turn" });
   if (melee && (D.cls.paladin || 0) >= 11) out.push({ name: "Radiant Strikes", n: 1, s: 8, type: "radiant", auto: true });
   if (W) spellsLike(c, D, "Divine Favor").forEach(n => out.push({ name: n, n: 1, s: 4, type: spellDType(n, "radiant"), note: "while the spell lasts" }));

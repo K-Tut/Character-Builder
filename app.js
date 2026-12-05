@@ -149,7 +149,7 @@ function featCatalog() {
   return S.idx.feats = map;
 }
 function featInfo(name) { return featCatalog()[norm(name)] || null; }
-function featDesc(name) { const fi = featInfo(name); return fi && fi.slug ? pageText(fi.slug) : lookup(name); }
+function featDesc(name) { const fi = featInfo(name); return fi && fi.slug ? pageText(fi.slug) : (lookup(name) || FEATS[name]?.desc || ""); }
 
 // ---------- character model ----------
 function newChar() {
@@ -510,6 +510,7 @@ function derive(c) {
       const max = si.limit === "mod" ? Math.max(1, D.mod[ab]) : Math.max(1, +si.limit || 1), key = "splim_" + k.replace(/[^a-z0-9]+/g, "_");
       D.resources.push({ key, name: name + " — casts", max, reset: "LR", feature: name, note: si.limit === "mod" ? ABILITY_NAMES[ab] + " modifier per Long Rest" : "per Long Rest" });
       D.spellUses[k] = { key, max, label: "Casts left", spend: true }; }); }
+  if (typeof gsResources === "function") gsResources(c, D);
   // Spellfire Spark: Sacred Flame as a Bonus Action, PB times per Long Rest
   if (D.feats.some(f => f.name === "Spellfire Spark")) D.spellUses[norm("Sacred Flame")] = { key: (D.resources.find(r => r.name === "Spellfire Flame") || {}).key || "feat_spellfire spark", max: D.pb, label: "As a Bonus Action (Spellfire Spark)" };
   // own weapons with limited extra damage (e.g. poison dagger: +1d4 poison, 3× per Long Rest)
