@@ -19,6 +19,7 @@ const GitSync = {
     const url = this.base() + path.split("/").map(encodeURIComponent).join("/") + (method === "GET" ? `?ref=${encodeURIComponent(this.branch())}&t=${Date.now()}` : "");
     const r = await fetch(url, { method, cache: "no-store", headers: { Authorization: "Bearer " + c.token.trim(), Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json", ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
     if (r.status === 404 && method === "GET") return null;
+    if (r.status === 404 && method === "DELETE") return null;   // already gone (deleted/renamed on another device) — nothing to do
     if (r.status === 401) throw new Error("The token was refused — check it (and that it hasn't expired).");
     if (r.status === 403) throw new Error("No permission — the token needs Contents: Read and write for this repo.");
     if (r.status === 409 || r.status === 422) { const e = new Error("conflict"); e.conflict = true; throw e; }
