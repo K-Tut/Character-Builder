@@ -580,6 +580,9 @@ function derive(c) {
   D.features = collectFeatures(c, D);
   if (typeof bookMigrate === "function") bookMigrate(c, D);
   D.summary = summary(c, D);
+  // "free cast" ticks you set yourself only count while the character still has that spell
+  { const known = new Set(c.spells.map(s => norm(s.name)).concat(D.alwaysSpells.map(s => norm(s.name))));
+    D.resources = D.resources.filter(r => { if (r.src !== "Added by you" || known.has(norm(r.spell || ""))) return true; delete D.freeCast[norm(r.spell || "")]; return false; }); }
   return D;
 }
 
