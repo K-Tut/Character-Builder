@@ -87,6 +87,7 @@ function resChildren(r, D, feats) {
   const out = [], seen = new Set(); let add = (name, text, src, extra) => { if (seen.has(norm(name)) || norm(name) === norm(r.feature || "")) return; seen.add(norm(name)); out.push({ name, text, src, ...(extra || {}) }); };
   (RES_OPTS[r.key] || []).forEach(o => { if (!o.cls || (D.cls[o.cls] || 0) >= o.lvl) add(o.name, o.text, r.name, { cost: o.cost, opt: o }); });
   if (r.key === "channel") { const _add = add; add = (name, text, src, extra) => _add(name, text, src, { cost: 1, ...(extra || {}) }); }   // every Channel Divinity option uses 1
+  if (r.key === "superiority") (S.char.pools?.maneuvers || []).slice(0, D.pools.maneuvers?.max || 0).forEach(m => add(m, optionText("maneuvers", m), "Maneuver", { cost: 1 }));
   for (const [cls, names] of Object.entries(RES_BASE_OPTS[r.key] || {})) if (D.cls[cls] || xfAll(S.char).some(k => k.startsWith(cls + "|"))) names.forEach(n => {
     const f = feats.find(x => norm(x.name) === norm(n)); if (f || D.cls[cls]) add(n, f?.text || lookup(n, [classSlug(cls)].filter(Boolean), CLASS_OPT_DESC[n] || ""), f?.src || CLASSES[cls].name); });
   feats.forEach(f => { if (f.res && f.res !== r) return;
@@ -968,6 +969,7 @@ const CHG = {
   popt: el => { const o = S.ui.print; o[el.dataset.k] = el.type === "checkbox" ? el.checked : el.value; }
 };
 CHG.wpnOff = el => { const w = target().weapons[+el.dataset.i]; if (w) w.offhand = el.checked || undefined; };
+CHG.optManeuvers = el => { const c = target(); c.optManeuvers = el.checked || undefined; if (el.checked && c.subclasses.fighter === "battlemaster") { c.subclasses.fighter = ""; toast("Battle Master removed — pick another subclass; everyone gets maneuvers now"); } };
 CHG.gunMag = el => { const w = S.char.weapons[+el.dataset.i]; if (w) w.mag = +el.value; S.ui.gunSet = null; };
 Object.assign(CHG, COMP_CHG, BUFF_CHG, FS_CHG, GEN_CHG);
 

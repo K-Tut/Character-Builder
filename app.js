@@ -206,6 +206,9 @@ function classLevelAt(c, i) { let n = 0; for (let j = 0; j <= i; j++) if (c.leve
 
 // ---------- DERIVE: everything computed ----------
 const GUN_MAG = { Pistol: 2, Musket: 1 };   // shots before you must reload (change per gun on the sheet)
+// optional rule: every Fighter gets the Battle Master's maneuvers (superiority dice + maneuver picks) from level 3; Battle Master itself is then not available
+function optBM(c, D) { return !!c.optManeuvers && (D.cls.fighter || 0) >= 3 && c.subclasses.fighter !== "battlemaster"; }
+const OPT_BM_FEATS = ["Combat Superiority", "Improved Combat Superiority", "Relentless", "Ultimate Combat Superiority"];
 function wpnCondKey(w) { return "wx_" + norm(w.name).replace(/ /g, "_"); }
 function derive(c) {
   const D = { c, warnings: [] };
@@ -250,6 +253,7 @@ function derive(c) {
     for (const pk in C.pools || {}) addPool(pk, at(C.pools[pk], l), C);
     const sub = D.subs[k]; if (sub) for (const pk in sub.pools || {}) addPool(pk, at(sub.pools[pk], l), C);
   }
+  if (optBM(c, D)) addPool("maneuvers", at(CLASSES.fighter.subclasses.battlemaster.pools.maneuvers, D.cls.fighter), CLASSES.fighter);
   if (sp) for (const pk in sp.pools || {}) addPool(pk, sp.pools[pk]);
   if (sp?.skillChoice) addPool("spSkills", sp.skillChoice.n, { from: sp.skillChoice.from || ALL_SKILLS });
   addPool("langOrigin", 2);
@@ -468,6 +472,7 @@ function derive(c) {
   for (const k in D.cls) {
     (CLASSES[k].resources || []).forEach(r => pushRes(r, D.cls[k], CLASSES[k].name));
     (D.subs[k]?.resources || []).forEach(r => pushRes(r, D.cls[k], D.subs[k].name));
+    if (k === "fighter" && optBM(c, D)) CLASSES.fighter.subclasses.battlemaster.resources.forEach(r => pushRes(r, D.cls.fighter, "Fighter (optional rule)"));
   }
   (sp?.resources || []).forEach(r => pushRes(r, D.level, sp.name));
   // resources of features taken in Build → Extra features (counted with your character level)
@@ -657,6 +662,8 @@ function collectFeatures(c, D) {
         const note = sub.notes?.[name] ? sub.notes[name](l, D) : "";
         add(k + ":" + c.subclasses[k] + ":" + name, name, sub.name + " " + lv, lookup(name, [sslug, slug].filter(Boolean), subDesc(k, c.subclasses[k], name)), { note, cat: "subclass" });
       }
+      if (k === "fighter" && optBM(c, D)) { const BM = CLASSES.fighter.subclasses.battlemaster; for (const name of (BM.features[lv] || []).filter(n => OPT_BM_FEATS.includes(n)))
+        add("fighter:optbm:" + name, name, "Fighter " + lv + " · optional rule", lookup(name, [subclassSlug("fighter", "battlemaster"), slug].filter(Boolean), subDesc("fighter", "battlemaster", name)), { cat: "class" }); }
       if (sub) for (const ch of sub.choices || []) if ((ch.from || 3) === lv) {
         const pick = subChoice(c, ch);
         add(k + ":" + c.subclasses[k] + ":choice:" + ch.key, ch.label + ": " + (pick || "— not chosen —"), sub.name + " " + lv, pick ? choiceText(ch, pick) : "Pick one in the Long Rest window (🌙) or when you level up.", { note: ch.reset === "LR" ? "change on Long Rest" : ch.reset === "SR" ? "pick on each rest" : "", cat: "subclass" });
