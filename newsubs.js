@@ -488,6 +488,9 @@ const OPTION_DESC = { ...RUNE_DESC,
   // Tasha's maneuvers that were not reprinted in 2024 (short summaries in our own words)
   "Brace (2014)": "Tasha's Cauldron of Everything. When a creature you can see moves into the reach of the melee weapon you're holding, you can use your Reaction and one Superiority Die to make one attack against it with that weapon; add the die to the damage.",
   "Grappling Strike (2014)": "Tasha's Cauldron of Everything. Right after you hit a creature with a melee attack on your turn, spend one Superiority Die to try to grapple it as a Bonus Action; add the die to your Strength (Athletics) check.",
+  // homebrew maneuvers from the table
+  "Battle Shout": "Homebrew (World of Warcraft). As a Bonus Action, you can expend one Superiority Die to shout encouragement to allies within 30 feet of you that can hear you. Until the start of your next turn, each affected ally adds the Superiority Die to the damage roll the next time it hits with a melee attack.",
+  "Demoralizing Shout": "Homebrew (World of Warcraft). As a Bonus Action, you can expend one Superiority Die to shout, demoralizing enemies within 30 feet of you that can hear you. Until the end of your next turn, each affected enemy subtracts the Superiority Die from the damage roll the next time it hits a target other than you with a melee attack.",
   "Quick Toss (2014)": "Tasha's Cauldron of Everything. As a Bonus Action, spend one Superiority Die to make a ranged attack with a weapon that has the Thrown property (you can draw it as part of the attack); add the die to the damage on a hit." };
 // things you switch on during play (shown with the conditions); res = the use it spends when switched on
 function playToggles(D) {
