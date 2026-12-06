@@ -74,6 +74,8 @@ const SPEND_RX = { channel: /\b(expend|use|spend)s? (a|one) (use of (your )?)?ch
   bardic: /\b(expend|use) (a|one) (use of (your )?)?bardic inspiration/i, sorcery: /\bspend(ing)? (\d+|a|one) sorcery points?/i, superiority: /\b(expend|spend) (a|one) superiority die/i };
 // options that spend a number of uses of a resource, with what they do (Demon Hunter soul fragments …)
 // cls/lvl: the class level the option needs · roll: (D) => Dice.ask options
+// a feature whose text lists options as "Name. …" paragraphs — shown as separate options under its resource
+const SPLIT_OPTS = { "Blade Flourish": /^((?:Defensive|Slashing|Mobile) Flourish)\.\s*/ };
 const RES_OPTS = {
   soulfrag: [
     { name: "Soul Cleave", cost: 1, cls: "ranger", lvl: 3, text: "Once per turn when you take the Attack action, replace one attack: every creature you choose in a 10-ft Emanation makes a Dexterity save or takes Psychic damage (1d12 + Wis, 2d12 + Wis from Ranger level 15), and you regain Hit Points equal to your Wisdom modifier.",
@@ -90,6 +92,12 @@ function resChildren(r, D, feats) {
   if (r.key === "superiority") (S.char.pools?.maneuvers || []).slice(0, D.pools.maneuvers?.max || 0).forEach(m => add(m, optionText("maneuvers", m), "Maneuver", { cost: 1 }));
   for (const [cls, names] of Object.entries(RES_BASE_OPTS[r.key] || {})) if (D.cls[cls] || xfAll(S.char).some(k => k.startsWith(cls + "|"))) names.forEach(n => {
     const f = feats.find(x => norm(x.name) === norm(n)); if (f || D.cls[cls]) add(n, f?.text || lookup(n, [classSlug(cls)].filter(Boolean), CLASS_OPT_DESC[n] || ""), f?.src || CLASSES[cls].name); });
+  // features that are really a menu of options (Blade Flourish → Defensive / Slashing / Mobile Flourish): one row per option
+  feats.forEach(f => { const rx = SPLIT_OPTS[f.base || f.name]; if (!rx || !(SPEND_RX[r.key] && SPEND_RX[r.key].test(f.text || ""))) return;
+    const paras = String(f.text || "").split(/\n+/).map(x => x.trim()).filter(Boolean);
+    let n = 0; paras.forEach(p => { const m = p.match(rx); if (!m) return; n++;
+      add(m[1], p, f.src, { cost: 1, opt: r.die ? { roll: () => ({ kind: "dmg", title: m[1], formula: "1" + r.die, note: (f.base || f.name) + " · " + r.name + " die" }) } : null }); });
+    if (n) seen.add(norm(f.base || f.name)); });
   feats.forEach(f => { if (f.res && f.res !== r) return;
     if (r.key === "channel" && /^channel divinity\s*:/i.test(f.base || f.name)) return add((f.base || f.name).replace(/^channel divinity\s*:\s*/i, ""), f.text, f.src);
     if ((SPENDS[r.key] || []).some(n => norm(n) === norm(f.base || f.name)) || (SPEND_RX[r.key] && SPEND_RX[r.key].test(f.text || ""))) add(f.base || f.name, f.text, f.src); });
