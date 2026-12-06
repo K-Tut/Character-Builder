@@ -484,7 +484,11 @@ POOLS.runes = { label: "Rune Carver (runes)", options: () => Object.keys(RUNE_DE
 if (CLASSES.fighter.subclasses.runeknight) Object.assign(CLASSES.fighter.subclasses.runeknight, { pools: { runes: step({ 3: 2, 7: 3, 10: 4, 15: 5 }) },
   notes: { "Giant's Might": l => "+1d" + (l >= 18 ? 10 : l >= 10 ? 8 : 6) + " once per turn" } });
 // fallback texts for options the wiki doesn't have as their own heading
-const OPTION_DESC = { ...RUNE_DESC };
+const OPTION_DESC = { ...RUNE_DESC,
+  // Tasha's maneuvers that were not reprinted in 2024 (short summaries in our own words)
+  "Brace (2014)": "Tasha's Cauldron of Everything. When a creature you can see moves into the reach of the melee weapon you're holding, you can use your Reaction and one Superiority Die to make one attack against it with that weapon; add the die to the damage.",
+  "Grappling Strike (2014)": "Tasha's Cauldron of Everything. Right after you hit a creature with a melee attack on your turn, spend one Superiority Die to try to grapple it as a Bonus Action; add the die to your Strength (Athletics) check.",
+  "Quick Toss (2014)": "Tasha's Cauldron of Everything. As a Bonus Action, spend one Superiority Die to make a ranged attack with a weapon that has the Thrown property (you can draw it as part of the attack); add the die to the damage on a hit." };
 // things you switch on during play (shown with the conditions); res = the use it spends when switched on
 function playToggles(D) {
   const out = [];
