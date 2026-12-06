@@ -497,6 +497,7 @@ const FEATS = {
   "Crafter": { cat: "origin", picks: [{ key: "tools", label: "Artisan's Tools (3)", count: 3, opts: "artisanTools" }] },
   "Healer": { cat: "origin" },
   "Lucky": { cat: "origin", res: { name: "Luck Points", reset: "LR", n: (l, c) => c.pb } },
+  "Arcane Omens": { cat: "origin", res: { name: "Helpful Premonition", reset: "LR", n: (l, c) => c.pb, note: "Reaction: +1d4 to a failed save (you or a creature within 30 ft)" } },
   "Spellfire Spark": { cat: "origin", res: { name: "Spellfire Flame", reset: "LR", n: (l, c) => c.pb, note: "cast Sacred Flame as a Bonus Action" } },
   // Bigby Presents: Glory of the Giants (summary in our own words) — see giantstrike.js for the rolls
   "Strike of the Giants": { cat: "general", picks: [{ key: "strike", label: "Giant", opts: ["Cloud Strike", "Fire Strike", "Frost Strike", "Hill Strike", "Stone Strike", "Storm Strike"] }],

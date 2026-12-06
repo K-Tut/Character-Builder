@@ -10,6 +10,7 @@ const FEAT_SPELLS = {
   "Familiar Friend": { fixed: ["Find Familiar"], freeFixed: true },
   "Telekinetic": { fixed: ["Mage Hand"] },
   "Spellfire Spark": { fixed: ["Sacred Flame"], castAbil: ["int", "wis", "cha"] },
+  "Arcane Omens": { fixed: ["Guidance"], castAbil: ["int", "wis", "cha"] },
   "Ritual Caster": { slots: D => Array.from({ length: Math.max(1, D.pb) }, (_, i) => ({ key: "r" + i, lvl: 1, ritual: true, label: "Level 1 Ritual spell" })) },
   "Artificer Initiate": { slots: [{ key: "c1", lvl: 0, list: "artificer", label: "Artificer cantrip" }, { key: "s1", lvl: 1, list: "artificer", label: "Level 1 Artificer spell", free: true }] }
 };
