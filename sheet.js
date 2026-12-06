@@ -77,8 +77,6 @@ const SPEND_RX = { channel: /\b(expend|use|spend)s? (a|one) (use of (your )?)?ch
 // a feature whose text lists options as "Name. …" paragraphs — shown as separate options under its resource
 const SPLIT_OPTS = { "Blade Flourish": /^((?:Defensive|Slashing|Mobile) Flourish)\.\s*/ };
 const RES_OPTS = {
-  "feat_arcane omens": [{ name: "Helpful Premonition", cost: 1, text: "Reaction, when you or a creature you can see within 30 feet fails a saving throw: roll 1d4 and add it to the save — it may succeed after all.",
-    roll: D => ({ kind: "dmg", title: "Helpful Premonition", formula: "1d4", note: "add to the failed saving throw" }) }],
   soulfrag: [
     { name: "Soul Cleave", cost: 1, cls: "ranger", lvl: 3, text: "Once per turn when you take the Attack action, replace one attack: every creature you choose in a 10-ft Emanation makes a Dexterity save or takes Psychic damage (1d12 + Wis, 2d12 + Wis from Ranger level 15), and you regain Hit Points equal to your Wisdom modifier.",
       roll: D => ({ kind: "dmg", title: "Soul Cleave", formula: ((D.cls.ranger || 0) >= 15 ? "2d12" : "1d12") + "+" + Math.max(0, D.mod.wis), dtype: "psychic", note: "Dex save for each creature · you heal " + Math.max(1, D.mod.wis) + " HP" }) },
