@@ -164,6 +164,7 @@ function damageRiders(c, D, a) {
   if (melee && inv.includes("Eldritch Smite") && D.pact) out.push({ name: "Eldritch Smite", spell: true, pactOnly: true, lvl: 1, n: 2, s: 8, per: 1, type: "force", note: "target can be knocked Prone" });
   if (W && D.subs.ranger === CLASSES.ranger.subclasses.winterwalker && (D.cls.ranger || 0) >= 3) out.push({ name: "Polar Strikes", n: 1, s: D.cls.ranger >= 11 ? 6 : 4, type: wwType(D).toLowerCase(), note: "once per turn on a weapon hit" });
   if (typeof gsRiders === "function") out.push(...gsRiders(c, D, a, melee, T));
+  if (typeof poisonerRiders === "function") out.push(...poisonerRiders(c, D, a));
   if (W && D.resources.some(r => r.key === "dreadful")) out.push({ name: "Dreadful Strike", n: 2, s: (D.cls.ranger || 0) >= 11 ? 8 : 6, type: "psychic", res: "dreadful", note: "Dread Ambusher · once per turn" });
   if (melee && (D.cls.paladin || 0) >= 11) out.push({ name: "Radiant Strikes", n: 1, s: 8, type: "radiant", auto: true });
   if (W) spellsLike(c, D, "Divine Favor").forEach(n => out.push({ name: n, n: 1, s: 4, type: spellDType(n, "radiant"), note: "while the spell lasts" }));
@@ -276,7 +277,7 @@ function renderSheet() {
     ${D.cls.rogue ? `<p class="small">Sneak Attack: <b class="roll" ${RD("Sneak Attack", Math.ceil(D.cls.rogue / 2) + "d6")}>🎲 ${Math.ceil(D.cls.rogue / 2)}d6</b></p>` : ""}${D.cls.barbarian ? `<p class="small">Rage damage: <b>+${at(step({ 1: 2, 9: 3, 16: 4 }), D.cls.barbarian)}</b></p>` : ""}</div>`;
   if (D.wildShape && typeof wildTraitsCard === "function") c2 += wildTraitsCard(D);
   const featsAll = D.resources.length ? collectFeatures(c, D) : [];
-  if (D.resources.length) c2 += `<div class="card"><h3>Resources</h3>${D.resources.map(r => `<div class="res"><span class="n"><b class="resname" data-act="resInfo" data-k="${esc(r.key)}" title="Show description">${esc(r.name)} <span class="small muted">ⓘ</span></b>${actTag(resKind(r, featsAll))}${r.die ? ` <span class="chip">${esc(r.die)}</span>` : ""}<div class="small muted">${r.reset === "SR" ? "Short rest" : r.reset === "LR" ? "Long rest" : ""}${r.note ? " · " + esc(r.note) : ""}</div></span>${r.key === "feat_bloodlust" ? `<button class="small" data-act="sanguine" title="Spend a use and a Hit Die, heal">🩸 Feast</button>` : ""}${r.key === "portent" ? portentDice(r, P) : pips(r.key, r.max, P.used[r.key])}</div>${resChildren(r, D, featsAll).map(k => `<div class="reskid" data-act="resKid" data-k="${esc(r.key)}" data-n="${esc(k.name)}"><span class="kidarrow">↳</span><b>${esc(k.name)}</b>${actTag(actKind(k.text))}<span class="small muted">ⓘ</span>${k.cost ? `<button class="small kiduse" title="Costs ${k.cost} ${esc(r.name)}" data-act="kidUse" data-k="${esc(r.key)}" data-n="${esc(k.name)}" ${r.max - (+P.used[r.key] || 0) < k.cost ? "disabled" : ""}>Use</button>` : ""}</div>`).join("")}
+  if (D.resources.length) c2 += `<div class="card"><h3>Resources</h3>${D.resources.map(r => `<div class="res"><span class="n"><b class="resname" data-act="resInfo" data-k="${esc(r.key)}" title="Show description">${esc(r.name)} <span class="small muted">ⓘ</span></b>${actTag(resKind(r, featsAll))}${r.die ? ` <span class="chip">${esc(r.die)}</span>` : ""}<div class="small muted">${[r.reset === "SR" ? "Short rest" : r.reset === "LR" ? "Long rest" : "", r.note ? esc(r.note) : ""].filter(Boolean).join(" · ")}</div></span>${r.key === "feat_bloodlust" ? `<button class="small" data-act="sanguine" title="Spend a use and a Hit Die, heal">🩸 Feast</button>` : ""}${r.key === "poisondose" ? `<button class="small" data-act="poisonBrew" title="1 hour, 50 GP of materials">⚗ Brew</button>` : ""}${r.key === "elixir" && typeof elixirUI === "function" ? elixirUI(S.char, D) : r.key === "portent" ? portentDice(r, P) : pips(r.key, r.max, P.used[r.key])}</div>${resChildren(r, D, featsAll).map(k => `<div class="reskid" data-act="resKid" data-k="${esc(r.key)}" data-n="${esc(k.name)}"><span class="kidarrow">↳</span><b>${esc(k.name)}</b>${actTag(actKind(k.text))}<span class="small muted">ⓘ</span>${k.cost ? `<button class="small kiduse" title="Costs ${k.cost} ${esc(r.name)}" data-act="kidUse" data-k="${esc(r.key)}" data-n="${esc(k.name)}" ${r.max - (+P.used[r.key] || 0) < k.cost ? "disabled" : ""}>Use</button>` : ""}</div>`).join("")}
     ${r.forms ? `<div class="row small formrow">${(P.active || {})[r.key] ? `<span class="chip acc">Active: ${esc(P.active[r.key])}</span><a href="#" data-act="endForm" data-k="${r.key}">end</a>` : `<span class="muted">Use as:</span>${r.forms.map(f => `<button class="small ghost" data-act="useForm" data-k="${r.key}" data-f="${esc(f)}">${esc(f)}</button>`).join("")}`}</div>` : ""}`).join("")}</div>`;
   if (D.slots.length || D.pact || D.spellPoints) c2 += `<div class="card"><h3>${D.spellPoints ? "Spell points" : "Spell slots"}</h3>${slotRows(D, P)}</div>`;
   c2 += companionCard(c, D);
@@ -629,7 +630,7 @@ function lrPrepUI(D) {
 }
 function mLongRest() {
   const D = derive(S.char);
-  return `<h2>Long rest</h2><p>Restores HP, Hit Dice, spell slots and all uses.</p>${restChoiceUI(D, "LR")}${lrPrepUI(D)}${lrFeatUI(D)}
+  return `<h2>Long rest</h2><p>Restores HP, Hit Dice, spell slots and all uses.</p>${restChoiceUI(D, "LR")}${typeof elixirLRUI === "function" ? elixirLRUI(D) : ""}${lrPrepUI(D)}${lrFeatUI(D)}
    <div class="foot"><button class="ghost" data-act="modalClose">Cancel</button><button data-act="lrFinish">Finish long rest</button></div>`;
 }
 
@@ -819,9 +820,12 @@ const ACT = {
     ACT.lrFinish();
   },
   lrFinish: () => {
+    const M0 = S.modal;
     if (S.modal) closeModal();
     const P = S.char.play, D = derive(S.char);
-    Object.assign(P, { hp: D.hpMax, temp: 0, used: {}, slots: {}, pact: 0, hd: {}, ds: { s: 0, f: 0 }, active: {}, exhaustion: Math.max(0, (+P.exhaustion || 0) - 1) });
+    const keepUsed = {}; D.resources.filter(r => r.reset === "brew").forEach(r => { if (P.used[r.key] != null) keepUsed[r.key] = P.used[r.key]; });   // poison doses don't come back by resting
+    if (typeof elixirFinish === "function") { const m = S.modal; S.modal = M0; elixirFinish(S.char, D); S.modal = m; }
+    Object.assign(P, { hp: D.hpMax, temp: 0, used: keepUsed, slots: {}, pact: 0, hd: {}, ds: { s: 0, f: 0 }, active: {}, exhaustion: Math.max(0, (+P.exhaustion || 0) - 1) });
     if (S.char.species?.id === "human") P.inspiration = true;   // Resourceful
     P.conditions = P.conditions.filter(x => x !== "Raging" && x !== "Concentrating" && !playToggles(D).some(t => t.name === x));
     restCompanions(S.char, true); restBuffs(S.char, true);
