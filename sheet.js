@@ -630,7 +630,7 @@ function lrPrepUI(D) {
 }
 function mLongRest() {
   const D = derive(S.char);
-  return `<h2>Long rest</h2><p>Restores HP, Hit Dice, spell slots and all uses.</p>${restChoiceUI(D, "LR")}${typeof elixirLRUI === "function" ? elixirLRUI(D) : ""}${lrPrepUI(D)}${lrFeatUI(D)}
+  return `<h2>Long rest</h2><p>Restores HP, Hit Dice, spell slots and all uses.</p>${restChoiceUI(D, "LR")}${typeof elixirLRUI === "function" ? elixirLRUI(D) : ""}${typeof repLRUI === "function" ? repLRUI(D) : ""}${lrPrepUI(D)}${lrFeatUI(D)}
    <div class="foot"><button class="ghost" data-act="modalClose">Cancel</button><button data-act="lrFinish">Finish long rest</button></div>`;
 }
 
@@ -825,6 +825,7 @@ const ACT = {
     const P = S.char.play, D = derive(S.char);
     const keepUsed = {}; D.resources.filter(r => r.reset === "brew").forEach(r => { if (P.used[r.key] != null) keepUsed[r.key] = P.used[r.key]; });   // poison doses don't come back by resting
     if (typeof elixirFinish === "function") { const m = S.modal; S.modal = M0; elixirFinish(S.char, D); S.modal = m; }
+    if (typeof repFinish === "function") repFinish(S.char, M0);
     Object.assign(P, { hp: D.hpMax, temp: 0, used: keepUsed, slots: {}, pact: 0, hd: {}, ds: { s: 0, f: 0 }, active: {}, exhaustion: Math.max(0, (+P.exhaustion || 0) - 1) });
     if (S.char.species?.id === "human") P.inspiration = true;   // Resourceful
     P.conditions = P.conditions.filter(x => x !== "Raging" && x !== "Concentrating" && !playToggles(D).some(t => t.name === x));

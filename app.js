@@ -675,10 +675,11 @@ function collectFeatures(c, D) {
   for (const pk of ["fightingStyle", "invocations", "metamagic", "maneuvers", "runes", "divineOrder", "primalOrder", "armorModel", "plans"]) {
     const p = D.pools[pk]; if (!p) continue;
     (c.pools[pk] || []).slice(0, p.max).forEach((o, i) => {
+      if (pk === "plans" && Array.isArray(c.replicated) && !c.replicated.includes(o)) return;   // only items you made after the last Long Rest
       const text = optionText(pk, o);
       const ch = (c.optChoices || {})[pk + "|" + o] || {};
       const extra = ch.feat?.name || ch.cantrip || ch.text || "";
-      add("pool:" + pk + ":" + o + ":" + i, o + (extra ? " → " + extra : ""), POOLS[pk].label, text, { cat: "option", base: o });
+      add("pool:" + pk + ":" + o + ":" + i, o + (extra ? " → " + extra : ""), pk === "plans" && Array.isArray(c.replicated) ? "Replicated item" : POOLS[pk].label, text, { cat: "option", base: o });
     });
   }
   // features taken from other classes (Build → Extra features)

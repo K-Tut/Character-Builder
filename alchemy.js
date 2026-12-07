@@ -61,3 +61,18 @@ Object.assign(ACT, {
     c.coins.gp = gp - 50; c.play.used.poisondose = 0; save(); render(); toast("⚗ Brewed " + r.max + " poison doses (−50 GP, 1 hour)"); }
 });
 Object.assign(CHG, { elixirPick: el => { S.modal.elixirs[+el.dataset.i] = el.value; } });
+
+/* ---- Artificer: which plans are made into items after a Long Rest ----
+   c.replicated = names of the plans you turned into items (max per level). Only those show on the sheet;
+   before you ever choose, all known plans are shown as before. */
+function repMax(D) { const l = D.cls.artificer || 0; return l >= 18 ? 6 : l >= 14 ? 5 : l >= 10 ? 4 : l >= 6 ? 3 : l >= 2 ? 2 : 0; }
+function repKnown(c, D) { return (c.pools?.plans || []).slice(0, D.pools.plans?.max || 0); }
+function repLRUI(D) {
+  const c = S.char, plans = repKnown(c, D), max = repMax(D); if (!max || !plans.length) return "";
+  const M = S.modal; M.rep ||= (c.replicated || plans.slice(0, max)).filter(p => plans.includes(p));
+  return `<div class="card" style="margin:10px 0"><h3 style="margin-top:0">🛠 Replicate Magic Items <span class="small muted">(${M.rep.length} / ${max})</span></h3>
+    <p class="small muted" style="margin:0 0 6px">Your plans — tick the ones you make into items now. Only these appear on your sheet.</p>
+    ${plans.map(p => { const on = M.rep.includes(p); return `<label class="row small" style="margin:3px 0;align-items:center"><input type="checkbox" data-act="repPick" data-n="${esc(p)}" ${on ? "checked" : ""} ${!on && M.rep.length >= max ? "disabled" : ""}> <b>${esc(p)}</b></label>`; }).join("")}</div>`;
+}
+function repFinish(c, M) { if (M?.rep) c.replicated = M.rep.slice(); }
+Object.assign(CHG, { repPick: el => { const M = S.modal, n = el.dataset.n; M.rep = el.checked ? [...new Set([...(M.rep || []), n])] : (M.rep || []).filter(x => x !== n); } });
