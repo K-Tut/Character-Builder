@@ -73,7 +73,7 @@ function bookRemove(t, name) {
   t.spells = t.spells.filter(s => !(s.cls === "wizard" && norm(s.name) === norm(name)));
 }
 Object.assign(ACT, {
-  wizMode: el => { S.ui.wizMode = el.dataset.k; render(); },
+  wizMode: (el, e) => { e?.preventDefault(); S.ui.wizMode = el.dataset.k; render(); },
   bookDel: (el, e) => { e.preventDefault(); bookRemove(target(), el.dataset.n); if (S.modal) renderModal(); else { save(); render(); } }
 });
 Object.assign(CHG, {

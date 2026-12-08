@@ -1,4 +1,4 @@
-const APP_VERSION = "2026-12-07b";
+const APP_VERSION = "2026-12-08a";
 "use strict";
 /* ============ UI: state, binding, home, builder ============ */
 
@@ -677,7 +677,9 @@ function spellList(c, D, cur, cs) {
   if ((cur === "other" || S.ui.spAll) && S.ui.spClass) list = list.filter(s => s.classes.includes(S.ui.spClass));
   if ((S.ui.spSchools || []).length) list = list.filter(s => S.ui.spSchools.includes(s.school));
   if (S.modal?.type === "longRest") list = list.filter(s => s.level > 0);   // cantrips change only on level-up
-  list = bookFilter(c, cs, list);   // wizard: prepare only from the spellbook
+  const before = list; list = bookFilter(c, cs, list);   // wizard: prepare only from the spellbook
+  const hiddenByBook = before.filter(s => s.level > 0 && !list.includes(s) && (S.ui.spLegacy !== false || !s.legacy));
+  const bookHint = hiddenByBook.length ? `<div class="small warn" style="margin:6px 0">📕 Only spells <b>in your spellbook</b> can be prepared here. ${q ? `${hiddenByBook.length} matching Wizard spell${hiddenByBook.length === 1 ? "" : "s"} (${esc(hiddenByBook.slice(0, 3).map(s => s.name).join(", "))}${hiddenByBook.length > 3 ? " …" : ""}) ${hiddenByBook.length === 1 ? "is" : "are"} not in it yet.` : ""} <a href="#" data-act="wizMode" data-k="book">Add spells to your spellbook →</a></div>` : "";
   const nLegacy = list.filter(s => s.legacy).length;
   if (S.ui.spLegacy === false) list = list.filter(s => !s.legacy);
   // casting time, damage type and range filters (options come from the spells still in the list)
@@ -694,9 +696,9 @@ function spellList(c, D, cur, cs) {
   if (FD) list = list.filter(s => spellDmgTypes(s).includes(FD));
   if (FR) list = list.filter(s => rangeKey(s.range) === FR);
   const bookMode = wizBookMode(cs), chosen = new Set(bookMode ? (c.spellbook || []).map(s => s.name) : c.spells.filter(s => s.cls === cur).map(s => s.name));
-  if (!list.length) return filt + '<p class="muted small">No spells match these filters.</p>';
+  if (!list.length) return filt + bookHint + '<p class="muted small">No spells match these filters.</p>';
   const groups = {}; list.slice(0, 400).forEach(s => (groups[s.level] ||= []).push(s));
-  return filt + Object.entries(groups).map(([lv, ss]) => `<h4 style="margin:10px 0 4px">${+lv ? "Level " + lv : "Cantrips"}</h4>` + ss.map(s => `
+  return filt + bookHint + Object.entries(groups).map(([lv, ss]) => `<h4 style="margin:10px 0 4px">${+lv ? "Level " + lv : "Cantrips"}</h4>` + ss.map(s => `
     <div class="spell"><div class="h"><input type="checkbox" data-act="${bookMode ? "bookToggle" : "spellToggle"}" data-n="${esc(s.name)}" data-l="${s.level}" data-c="${cur}" ${chosen.has(s.name) ? "checked" : ""}>
     <b data-act="toggleOpen" style="flex:1">${esc(s.name)}</b>${s.custom ? '<span class="tag own">★ own</span>' : ""}${s.legacy && s.source ? `<span class="tag" title="${esc(s.source)} (2014 rules)">${esc(s.source.replace(/:.*$/, "").replace(/^(Xanathar|Tasha|Fizban)'?s.*$/, "$1's"))}</span>` : ""}<span class="tag">${esc(s.school)}</span>${s.conc ? '<span class="tag">C</span>' : ""}${s.ritual ? '<span class="tag">R</span>' : ""}<span class="muted small">${esc(s.time)}</span></div>
     <div class="body hidden"><div class="meta">${esc([s.time && "Casting time: " + s.time, s.range && "Range: " + s.range, s.comp && "Components: " + s.comp, s.dur && "Duration: " + s.dur].filter(Boolean).join(" · "))}</div><div class="desc">${para(s.text)}</div>
