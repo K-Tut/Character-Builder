@@ -472,7 +472,7 @@ function derive(c) {
   for (const k in D.cls) {
     (CLASSES[k].resources || []).forEach(r => pushRes(r, D.cls[k], CLASSES[k].name));
     (D.subs[k]?.resources || []).forEach(r => pushRes(r, D.cls[k], D.subs[k].name));
-    if (k === "fighter" && optBM(c, D)) CLASSES.fighter.subclasses.battlemaster.resources.forEach(r => pushRes({ ...r, reset: "LR" }, D.cls.fighter, "Fighter (optional rule)"));
+    if (k === "fighter" && optBM(c, D)) CLASSES.fighter.subclasses.battlemaster.resources.forEach(r => pushRes({ ...r, reset: "SR", n: step({ 3: 2, 7: 3, 15: 4 }), die: () => "d6", note: "optional rule: fewer dice, d6" }, D.cls.fighter, "Fighter (optional rule)"));
   }
   (sp?.resources || []).forEach(r => pushRes(r, D.level, sp.name));
   // resources of features taken in Build → Extra features (counted with your character level)
