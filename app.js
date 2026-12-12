@@ -361,7 +361,7 @@ function derive(c) {
   const styles = picked("fightingStyle").concat((D.feats || allFeats(c)).filter(f => FEATS[f.name]?.cat === "style").map(f => f.name));
   if (arm.kind === "none") {
     ac = 10 + D.mod.dex;
-    for (const [k, a] of unarmoredAbils) { if (k === "monk" && c.shield) continue; ac = Math.max(ac, 10 + D.mod.dex + D.mod[a]); }
+    for (const [k, a] of unarmoredAbils) { if ((k === "monk" || (D.subs[k]?.noShield && D.subs[k].unarmored?.includes(a))) && c.shield) continue; ac = Math.max(ac, 10 + D.mod.dex + D.mod[a]); }
   } else if (arm.kind === "light") ac = arm.base + D.mod.dex;
   else if (arm.kind === "medium") ac = arm.base + Math.min(D.mod.dex, D.feats.some(f => f.name === "Medium Armor Master") ? 3 : 2);
   else ac = arm.base;
@@ -516,6 +516,10 @@ function derive(c) {
       D.resources.push({ key, name: name + " — casts", max, reset: "LR", feature: name, note: si.limit === "mod" ? ABILITY_NAMES[ab] + " modifier per Long Rest" : "per Long Rest" });
       D.spellUses[k] = { key, max, label: "Casts left", spend: true }; }); }
   if (typeof gsResources === "function") gsResources(c, D);
+  // Circle of the Stars — Star Map: Guiding Bolt without a slot, Wisdom modifier times per Long Rest
+  if (c.subclasses.druid === "stars" && (D.cls.druid || 0) >= 3 && !D.resources.some(r => r.key === "starmap")) {
+    D.resources.push({ key: "starmap", name: "Guiding Bolt (Star Map)", max: Math.max(1, D.mod.wis), reset: "LR", feature: "Star Map", spell: "Guiding Bolt", note: "cast without a spell slot" });
+    D.freeCast[norm("Guiding Bolt")] = "starmap"; }
   // Spellfire Spark: Sacred Flame as a Bonus Action, PB times per Long Rest
   if (D.feats.some(f => f.name === "Spellfire Spark")) D.spellUses[norm("Sacred Flame")] = { key: (D.resources.find(r => r.name === "Spellfire Flame") || {}).key || "feat_spellfire spark", max: D.pb, label: "As a Bonus Action (Spellfire Spark)" };
   // own weapons with limited extra damage (e.g. poison dagger: +1d4 poison, 3× per Long Rest)

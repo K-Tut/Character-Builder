@@ -150,7 +150,7 @@ const CLASSES = {
     pools: { expertise: step({ 2: 2, 9: 4 }) },
     jack: 2,
     subclasses: {
-      dance: { name: "College of Dance", features: { 3: ["Dazzling Footwork"], 6: ["Inspiring Movement", "Tandem Footwork"], 14: ["Leading Evasion"] } },
+      dance: { name: "College of Dance", unarmored: ["cha"], noShield: true, features: { 3: ["Dazzling Footwork"], 6: ["Inspiring Movement", "Tandem Footwork"], 14: ["Leading Evasion"] } },
       glamour: { name: "College of Glamour", features: { 3: ["Beguiling Magic", "Mantle of Inspiration"], 6: ["Mantle of Majesty"], 14: ["Unbreakable Majesty"] } },
       lore: { name: "College of Lore", features: { 3: ["Bonus Proficiencies", "Cutting Words"], 6: ["Magical Discoveries"], 14: ["Peerless Skill"] }, pools: { skillsLore: step({ 3: 3 }) } },
       valor: { name: "College of Valor", features: { 3: ["Combat Inspiration", "Martial Training"], 6: ["Extra Attack"], 14: ["Battle Magic"] }, armor: ["Medium armor", "Shields"], wprof: ["martial"] }
