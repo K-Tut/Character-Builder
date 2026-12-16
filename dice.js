@@ -106,7 +106,7 @@ const Dice = {
         const o = [];
         if (r.freeKey) { const res = D.resources.find(x => x.key === r.freeKey); if (res) { const left = res.max - (P.used[r.freeKey] || 0); o.push(`<option value="res:${r.freeKey}" ${left > 0 ? "" : "disabled"}>free cast (${left} left)</option>`); } }
         if (!r.pactOnly) D.slots.forEach((nS, j) => { const L = j + 1; if (L < r.lvl) return; const left = nS - (P.slots[L] || 0); o.push(`<option value="slot:${L}" ${left > 0 ? "" : "disabled"}>level ${L} slot (${left} left)</option>`); });
-        if (D.spellPoints) { const left = D.spellPoints.max - (+P.used.spellpoints || 0); for (let L = r.lvl; L <= D.spellPoints.maxLvl; L++) { const cost = SPELL_POINT_COST[L], done = L >= 6 && P.used["splvl" + L]; o.push(`<option value="pts:${L}" ${left >= cost && !done ? "" : "disabled"}>level ${L} — ${cost} spell points (${left} left)</option>`); } }
+        if (D.spellPoints) { const left = D.spellPoints.max - (+P.used.spellpoints || 0); for (let L = r.lvl; L <= D.spellPoints.maxLvl; L++) { const cost = SPELL_POINT_COST[L], done = L >= 6 && P.used["splvl" + L]; o.push(`<option value="pts:${L}" ${left >= cost && !done ? "" : "disabled"}>level ${L} — ${cost} mana (${left} left)</option>`); } }
         if (D.pact && D.pact.lvl >= r.lvl) { const left = D.pact.n - (+P.pact || 0); o.push(`<option value="pact" ${left > 0 ? "" : "disabled"}>pact slot, level ${D.pact.lvl} (${left} left)</option>`); }
         o.push(`<option value="">don't use a slot</option>`);
         const first = o.findIndex(x => !x.includes("disabled"));

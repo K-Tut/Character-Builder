@@ -76,3 +76,31 @@ function repLRUI(D) {
 }
 function repFinish(c, M) { if (M?.rep) c.replicated = M.rep.slice(); }
 Object.assign(CHG, { repPick: el => { const M = S.modal, n = el.dataset.n; M.rep = el.checked ? [...new Set([...(M.rep || []), n])] : (M.rep || []).filter(x => x !== n); } });
+
+/* ---- Sorcerer: Metamagic quick reference on the Spells page ----
+   Use → dialog with the cost, paid from Sorcery Points (or from Mana with the spell-point variant). */
+const METAMAGIC_COST = { "Careful Spell": 1, "Distant Spell": 1, "Empowered Spell": 1, "Extended Spell": 1, "Heightened Spell": 2, "Quickened Spell": 2, "Seeking Spell": 1, "Subtle Spell": 1, "Transmuted Spell": 1, "Twinned Spell": 1 };
+function mmPool(c, D) {   // [left, max, label]
+  if (D.spellPoints) { const used = +c.play.used.spellpoints || 0; return [Math.max(0, D.spellPoints.max - used), D.spellPoints.max, "Mana"]; }
+  const r = D.resources.find(x => x.key === "sorcery"); if (!r) return [0, 0, "Sorcery Points"];
+  return [Math.max(0, r.max - (+c.play.used.sorcery || 0)), r.max, "Sorcery Points"];
+}
+function metamagicUI(c, D) {
+  if (!D.cls.sorcerer || !D.pools.metamagic) return "";
+  const list = (c.pools?.metamagic || []).slice(0, D.pools.metamagic.max); if (!list.length) return "";
+  const [left, max, lbl] = mmPool(c, D);
+  return `<div class="card mmcard" style="margin:10px 0"><h3 style="margin:0 0 4px">✨ Metamagic <span class="small muted">${left} / ${max} ${lbl} left</span></h3>
+    ${list.map(m => `<div class="row small mmrow" style="align-items:center;gap:6px;padding:5px 0;border-bottom:1px dashed var(--line)"><b class="grow">${esc(m)}</b>
+      <span class="chip">${METAMAGIC_COST[m] ?? "?"} ${lbl === "Mana" ? "mana" : "SP"}</span>
+      <a href="#" class="small" data-act="mmInfo" data-n="${esc(m)}">ⓘ</a><button class="small" data-act="mmUse" data-n="${esc(m)}">Use</button></div>`).join("")}</div>`;
+}
+Object.assign(ACT, {
+  mmInfo: (el, e) => { e.preventDefault(); openModal({ type: "info", title: el.dataset.n, sub: "Metamagic · costs " + (METAMAGIC_COST[el.dataset.n] ?? "?") + " Sorcery Point(s)", html: para(optionText("metamagic", el.dataset.n)) || '<p class="muted small">No description imported.</p>' }); },
+  mmUse: el => { const c = S.char, D = derive(c), n = el.dataset.n, cost = METAMAGIC_COST[n] ?? 1, [left, , lbl] = mmPool(c, D);
+    openModal({ type: "info", title: "✨ " + n, sub: `Costs ${cost} ${lbl === "Mana" ? "mana" : "Sorcery Point" + (cost === 1 ? "" : "s")} · you have ${left} left`,
+      html: `${para(optionText("metamagic", n)) || ""}<div class="row" style="align-items:center;gap:8px;margin-top:8px"><label class="small">Spend <input id="mmCost" type="number" min="0" value="${cost}" style="width:64px"> ${lbl === "Mana" ? "mana" : "SP"}</label>
+        <button data-act="mmSpend" data-n="${esc(n)}" ${left < cost ? "disabled" : ""}>Spend</button>${left < cost ? `<span class="small warn">not enough ${esc(lbl)}</span>` : ""}</div>` }); },
+  mmSpend: el => { const c = S.char, D = derive(c), v = Math.max(0, +document.getElementById("mmCost")?.value || 0), [left, , lbl] = mmPool(c, D);
+    if (v > left) return toast("Not enough " + lbl);
+    const key = D.spellPoints ? "spellpoints" : "sorcery"; c.play.used[key] = (+c.play.used[key] || 0) + v; save(); render(); closeModal(); toast(`✨ ${el.dataset.n}: −${v} ${lbl === "Mana" ? "mana" : "SP"} (${left - v} left)`); }
+});

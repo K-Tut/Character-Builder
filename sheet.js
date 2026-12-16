@@ -14,10 +14,10 @@ function spellPointsBox(D, P) {
   const SPx = D.spellPoints, used = +P.used.spellpoints || 0, rem = Math.max(0, SPx.max - used);
   const btns = Array.from({ length: SPx.maxLvl }, (_, i) => i + 1).map(L => { const cost = SPELL_POINT_COST[L], once = L >= 6, done = once && P.used["splvl" + L];
     return `<button class="small ${rem >= cost && !done ? "" : "ghost"}" data-act="spCast" data-l="${L}" ${rem < cost || done ? "disabled" : ""} title="${once ? "once per long rest" : ""}">L${L} · ${cost}${once ? (done ? " ✓" : " ¹") : ""}</button>`; }).join("");
-  return `<div class="sppool"><div class="row"><b>Spell points</b><span class="small muted">long rest</span><span class="right row" style="gap:4px"><button class="small ghost" data-act="resStep" data-k="spellpoints" data-d="1" title="Spend 1 (Metamagic …)">−</button><b class="spnum">${rem}</b><span class="muted">/ ${SPx.max}</span><button class="small ghost" data-act="resStep" data-k="spellpoints" data-d="-1" title="Give 1 back">+</button></span></div>
+  return `<div class="sppool"><div class="row"><b>Mana</b><span class="small muted">long rest</span><span class="right row" style="gap:4px"><button class="small ghost" data-act="resStep" data-k="spellpoints" data-d="1" title="Spend 1 (Metamagic …)">−</button><b class="spnum">${rem}</b><span class="muted">/ ${SPx.max}</span><button class="small ghost" data-act="resStep" data-k="spellpoints" data-d="-1" title="Give 1 back">+</button></span></div>
     <div class="spbar"><div style="width:${100 * rem / SPx.max}%"></div></div>
     <div class="small muted" style="margin:4px 0">Cast at level (cost):</div><div class="row" style="gap:4px">${btns}</div>
-    <div class="small muted" style="margin-top:6px">${SPx.base} spell points + ${SPx.sorc} Sorcery Points in one pool. Metamagic and other Sorcery Point costs: tap −. ¹ Level 6+ only once each per long rest.</div></div>`;
+    <div class="small muted" style="margin-top:6px">${SPx.base} mana + ${SPx.sorc} Sorcery Points in one pool. Metamagic and other Sorcery Point costs: tap − (or Use under Metamagic). ¹ Level 6+ only once each per long rest.</div></div>`;
 }
 function slotRows(D, P) {
   if (D.spellPoints) return spellPointsBox(D, P) + (D.pact ? `<div class="res"><span class="n">Pact slots (level ${D.pact.lvl}) <span class="small muted">short rest</span></span>${pips("pact", D.pact.n, P.pact)}</div>` : "");
@@ -279,7 +279,7 @@ function renderSheet() {
   const featsAll = D.resources.length ? collectFeatures(c, D) : [];
   if (D.resources.length) c2 += `<div class="card"><h3>Resources</h3>${D.resources.map(r => `<div class="res"><span class="n"><b class="resname" data-act="resInfo" data-k="${esc(r.key)}" title="Show description">${esc(r.name)} <span class="small muted">ⓘ</span></b>${actTag(resKind(r, featsAll))}${r.die ? ` <span class="chip">${esc(r.die)}</span>` : ""}<div class="small muted">${[r.reset === "SR" ? "Short rest" : r.reset === "LR" ? "Long rest" : "", r.note ? esc(r.note) : ""].filter(Boolean).join(" · ")}</div></span>${r.key === "feat_bloodlust" ? `<button class="small" data-act="sanguine" title="Spend a use and a Hit Die, heal">🩸 Feast</button>` : ""}${r.key === "poisondose" ? `<button class="small" data-act="poisonBrew" title="1 hour, 50 GP of materials">⚗ Brew</button>` : ""}${r.key === "elixir" && typeof elixirUI === "function" ? elixirUI(S.char, D) : r.key === "portent" ? portentDice(r, P) : pips(r.key, r.max, P.used[r.key])}</div>${resChildren(r, D, featsAll).map(k => `<div class="reskid" data-act="resKid" data-k="${esc(r.key)}" data-n="${esc(k.name)}"><span class="kidarrow">↳</span><b>${esc(k.name)}</b>${actTag(actKind(k.text))}<span class="small muted">ⓘ</span>${k.cost ? `<button class="small kiduse" title="Costs ${k.cost} ${esc(r.name)}" data-act="kidUse" data-k="${esc(r.key)}" data-n="${esc(k.name)}" ${r.max - (+P.used[r.key] || 0) < k.cost ? "disabled" : ""}>Use</button>` : ""}</div>`).join("")}
     ${r.forms ? `<div class="row small formrow">${(P.active || {})[r.key] ? `<span class="chip acc">Active: ${esc(P.active[r.key])}</span><a href="#" data-act="endForm" data-k="${r.key}">end</a>` : `<span class="muted">Use as:</span>${r.forms.map(f => `<button class="small ghost" data-act="useForm" data-k="${r.key}" data-f="${esc(f)}">${esc(f)}</button>`).join("")}`}</div>` : ""}`).join("")}</div>`;
-  if (D.slots.length || D.pact || D.spellPoints) c2 += `<div class="card"><h3>${D.spellPoints ? "Spell points" : "Spell slots"}</h3>${slotRows(D, P)}</div>`;
+  if (D.slots.length || D.pact || D.spellPoints) c2 += `<div class="card"><h3>${D.spellPoints ? "Mana" : "Spell slots"}</h3>${slotRows(D, P)}</div>`;
   c2 += companionCard(c, D);
   const tg = playToggles(D);
   c2 += `<div class="card"><h3>Conditions</h3>${tg.length ? `<div style="margin-bottom:6px">${tg.map(t => { const on = P.conditions.includes(t.name), r = D.resources.find(x => x.key === t.res), left = r ? r.max - (P.used[t.res] || 0) : 0;
@@ -354,7 +354,8 @@ function sheetSpells(c, D) {
   let h = D.casters.map(cs => `<span class="chip acc roll${D.buffed?.dc ? " buffed" : ""}" ${R(cs.name + " spell attack", cs.atk)}>${cs.name}: DC ${cs.dc} · Atk ${sgn(cs.atk)} 🎲</span>`).join("")
     + (D.speciesCast && D.alwaysSpells.some(s => s.cls === "species") ? `<span class="chip acc roll" ${R(D.speciesCast.name + " spell attack", D.speciesCast.atk)}>${esc(D.speciesCast.name)} spells: DC ${D.speciesCast.dc} · Atk ${sgn(D.speciesCast.atk)} (${ABBR[D.speciesCast.ability]}) 🎲</span>` : "") + `<button class="small ghost" data-act="goSpells" style="margin-left:6px">Change spells</button>`;
   h += (D.featCasters || []).map(fc => `<span class="chip acc roll" ${R(fc.name + " spell attack", fc.atk)}>${esc(fc.name)}: DC ${fc.dc} · Atk ${sgn(fc.atk)} (${ABBR[fc.ability]}) 🎲</span>`).join("");
-  if (D.slots.length || D.pact || D.spellPoints) h += `<div class="spslots"><h3 style="margin:10px 0 4px">${D.spellPoints ? "Spell points" : "Spell slots"}</h3>${slotRows(D, c.play)}</div>`;
+  if (typeof metamagicUI === "function") h += metamagicUI(c, D);
+  if (D.slots.length || D.pact || D.spellPoints) h += `<div class="spslots"><h3 style="margin:10px 0 4px">${D.spellPoints ? "Mana" : "Spell slots"}</h3>${slotRows(D, c.play)}</div>`;
   if (!Object.keys(groups).length) return h + `<p class="muted">No spells.</p>`;
   const F = S.ui.spf || "", FILT = [["", "All"], ["A", "Action"], ["BA", "Bonus action"], ["R", "Reaction"], ["rit", "Ritual"], ["conc", "Concentration"]];
   const all = Object.values(groups).flat();
@@ -804,8 +805,8 @@ const ACT = {
     save(); render();
   },
   spCast: el => { const c = S.char, D = derive(c), L = +el.dataset.l, cost = SPELL_POINT_COST[L], P = c.play;
-    if ((D.spellPoints.max - (+P.used.spellpoints || 0)) < cost) return toast("Not enough spell points");
-    P.used.spellpoints = (+P.used.spellpoints || 0) + cost; if (L >= 6) P.used["splvl" + L] = 1; save(); render(); toast(`Level ${L} spell — ${cost} points spent`); },
+    if ((D.spellPoints.max - (+P.used.spellpoints || 0)) < cost) return toast("Not enough mana");
+    P.used.spellpoints = (+P.used.spellpoints || 0) + cost; if (L >= 6) P.used["splvl" + L] = 1; save(); render(); toast(`Level ${L} spell — ${cost} mana spent`); },
   resStep: el => { const k = el.dataset.k; S.char.play.used[k] = Math.max(0, (S.char.play.used[k] || 0) + +el.dataset.d); save(); render(); },
   playTog: el => { const c = S.char, P = c.play, v = el.dataset.v, k = el.dataset.r, i = P.conditions.indexOf(v);
     if (i >= 0) { P.conditions.splice(i, 1); save(); render(); return; }

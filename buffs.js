@@ -192,7 +192,7 @@ function mCast() {
     const fr = D.freeCast?.[norm(M.spell)], res = fr && D.allResources?.find(r => r.key === fr); if (res) { const left = res.max - (P.used[fr] || 0); opts.push([`res:${fr}`, `free cast (${left} left)`, left > 0]); }
     D.slots.forEach((n, j) => { const L = j + 1; if (L < base) return; const left = n - (P.slots[L] || 0); opts.push([`slot:${L}`, `level ${L} slot (${left} left)`, left > 0]); });
     if (D.pact && D.pact.lvl >= base) { const left = D.pact.n - (+P.pact || 0); opts.push(["pact", `pact slot, level ${D.pact.lvl} (${left} left)`, left > 0]); }
-    if (D.spellPoints) { const left = D.spellPoints.max - (+P.used.spellpoints || 0); for (let L = base; L <= D.spellPoints.maxLvl; L++) opts.push([`pts:${L}`, `level ${L} — ${SPELL_POINT_COST[L]} spell points (${left} left)`, left >= SPELL_POINT_COST[L] && !(L >= 6 && P.used["splvl" + L])]); }
+    if (D.spellPoints) { const left = D.spellPoints.max - (+P.used.spellpoints || 0); for (let L = base; L <= D.spellPoints.maxLvl; L++) opts.push([`pts:${L}`, `level ${L} — ${SPELL_POINT_COST[L]} mana (${left} left)`, left >= SPELL_POINT_COST[L] && !(L >= 6 && P.used["splvl" + L])]); }
     opts.push(["none", "don't use a slot (already paid / item)", true]);
   }
   const first = opts.find(o => o[2]);
