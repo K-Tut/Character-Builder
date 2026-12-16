@@ -1030,7 +1030,7 @@ $("#modal").addEventListener("mousedown", e => { if (e.target.id === "modal" && 
     await Folder.pull();
   }
   await WikiLock.check();
-  if (typeof Shared !== "undefined") { await Shared.check(); render(); }
+  if (typeof Shared !== "undefined") { await Shared.check(); render(); sharedLinkStart(); }
   await loadChars();
   Sync.loadToken();
   render(); renderSyncChip();

@@ -78,3 +78,28 @@ document.addEventListener("keydown", e => {
   const el = e.target; if (e.key !== "Enter" || !el.dataset?.enter) return;
   const fn = ACT[el.dataset.enter]; if (fn) { e.preventDefault(); fn(el, e); }
 });
+
+/* ---- direct link for players: …/?folder=fantasy-grounds-characters
+   opens a password box right away; after the password the folder's characters are added to this device */
+function sharedLinkFolder() { const m = location.search.match(/[?&]folder=([^&#]+)/) || location.hash.match(/folder=([^&]+)/); if (!m) return null;
+  const id = decodeURIComponent(m[1]).toLowerCase(); return Shared.folders.findIndex(f => f.file.toLowerCase().includes(id)); }
+async function sharedLinkStart() {
+  const i = sharedLinkFolder(); if (i == null) return; if (i < 0) return toast("This shared folder was not found");
+  const f = Shared.folders[i];
+  if (f.state === "open") return sharedLinkAddAll(i);
+  openModal({ type: "info", title: "📁 " + f.name, sub: "Enter the password your DM gave you",
+    html: `<div class="row" style="gap:8px;align-items:center"><input id="sharedLinkPw" type="password" placeholder="Password" autocomplete="current-password" data-enter="sharedLinkOpen" data-i="${i}" style="flex:1">
+      <button data-act="sharedLinkOpen" data-i="${i}">Open</button></div><label class="small" style="display:block;margin-top:6px"><input type="checkbox" id="sharedLinkRem" checked> remember on this device</label>` });
+  setTimeout(() => document.getElementById("sharedLinkPw")?.focus(), 100);
+}
+async function sharedLinkAddAll(i) {
+  const f = Shared.folders[i]; let n = 0; for (const c of f.chars) if (await Shared.add(c, false)) n++;
+  await loadChars(); if (S.modal) closeModal(); S.view = "home"; render();
+  toast(n ? `${n} character${n === 1 ? "" : "s"} added — tap yours to play` : "The characters are already on this device");
+  try { history.replaceState(null, "", location.pathname); } catch (e) { }   // so a reload doesn't ask again
+}
+Object.assign(ACT, {
+  sharedLinkOpen: async el => { const i = +el.dataset.i, f = Shared.folders[i], pw = $("#sharedLinkPw")?.value; if (!pw) return toast("Enter the password");
+    try { await Shared.unlock(f, pw, $("#sharedLinkRem")?.checked); await sharedLinkAddAll(i); }
+    catch (e) { toast(e.message === "Wrong password" ? "Wrong password" : "Could not open: " + e.message); } }
+});
