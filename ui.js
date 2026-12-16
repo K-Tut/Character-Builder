@@ -1,4 +1,4 @@
-const APP_VERSION = "2026-12-16a";
+const APP_VERSION = "2026-12-16b";
 "use strict";
 /* ============ UI: state, binding, home, builder ============ */
 
@@ -223,6 +223,7 @@ function renderHome() {
   <div class="card"><div class="row"><h2 style="margin:0">Your characters</h2><span class="viewtog" title="How to show your characters"><button class="small ${homeMode() === "tiles" ? "on" : ""}" data-act="homeMode" data-v="tiles" title="Tiles">▦ Tiles</button><button class="small ${homeMode() === "cards" ? "on" : ""}" data-act="homeMode" data-v="cards" title="One row per class, scroll sideways">☷ Rows</button><button class="small ${homeMode() === "list" ? "on" : ""}" data-act="homeMode" data-v="list" title="List">☰ List</button></span><button class="right" data-act="new">+ New</button><button class="ghost" data-act="importJson">⤒ Import</button><button class="ghost" data-act="exportAll" title="Save all characters in one file (Import reads it back)">⤓ Export all</button><button class="ghost" data-act="groupEdit" data-g="" title="Put characters together in a named group">🗂 New group</button></div></div>
   ${renderGroupFlags()}
   ${homeMode() === "cards" ? renderCharCards() : homeMode() === "tiles" ? renderCharTiles() : renderCharGroups()}
+  ${typeof renderSharedFolders === "function" ? renderSharedFolders() : ""}
   <p class="small muted" style="margin:4px 2px 14px">${S.server ? "Characters are also saved as files in the <b>characters</b> folder on this PC." : "Characters are saved in this app on this device."} ${typeof GitSync !== "undefined" && GitSync.enabled() ? "Synced with GitHub (" + esc(GitSync.cfg().repo) + "). " : ""}To move one to another device: open it → <b>⤓ Export</b>, send the file, then <b>Import</b> it there.</p>
 
   <div class="card" style="margin-top:20px">
